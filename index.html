@@ -1493,6 +1493,38 @@
     .of-sec-m:not(:first-child) { border-left: 1px solid var(--border-subtle) !important; }
     .of-mat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
+
+  .an-sub { color: var(--text-tertiary); font-size: 11px; }
+  .an-tbl td, .an-tbl th { padding-left: 8px; padding-right: 8px; }
+  .an-tbl td.tk { position: sticky; left: 0; background: var(--surface); }
+  .an-cbars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; }
+  .an-cbar { display: flex; flex-direction: column; min-width: 0; text-align: center; }
+  .an-cbar-t { height: 64px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--border-default); } .an-cbar-b { height: 64px; display: flex; align-items: flex-start; }
+  .an-cbar i { display: block; width: 100%; border-radius: 4px; min-height: 2px; }
+  .an-cbar span { font-size: 10px; color: var(--text-tertiary); margin-top: 4px; }
+
+  [hidden] { display: none !important; }
+  #screen-risk .cc-perf-snap { display: none; }   /* performans ozeti Dashboard'da; Risk Monitor yalniz risk gosterir */
+  /* ═══ Phase C — Trades ═══ */
+  .of-trades-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px 8px; }
+  .of-tabs2 { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-secondary); border: 1px solid var(--border-subtle); }
+  .of-tab2 { min-height: 36px !important; padding: 0 16px; border: none; border-radius: 9px; background: none; color: var(--text-secondary); font-size: var(--font-size-md); font-weight: 600; cursor: pointer; }
+  .of-tab2 span { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-tertiary); margin-left: 4px; }
+  .of-tab2.on { background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+  .of-newtrade { white-space: nowrap; }
+  .of-subline { padding: 0 16px 8px; font-size: var(--font-size-sm); color: var(--text-secondary); }
+  #screen-trades .of-search input { width: 100%; box-sizing: border-box; padding: 0 14px; background: var(--surface); }
+  .of-tfilters { margin: 10px 16px 8px; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+  .of-tfilters > summary { padding: 12px 16px; font-size: var(--font-size-md); font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .of-tfilters > summary::after { content: '›'; transform: rotate(90deg); color: var(--text-tertiary); font-size: 18px; }
+  .of-tfilters[open] > summary::after { transform: rotate(-90deg); }
+  .of-tf-body { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .of-tf-l { font-size: var(--font-size-xs); font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .05em; margin-top: 8px; }
+  .of-tf-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .of-tf-body .filter-row { padding: 0 !important; flex-wrap: wrap; overflow: visible; }
+  #screen-trades #tradeList { margin-top: 4px; }
+  @media (min-width: 768px) { .of-trades-top { padding: 4px 24px 8px; } .of-subline { padding: 0 24px 8px; } .of-tfilters { margin: 10px 24px 8px; } }
+  @media (min-width: 1100px) { .of-trades-top { padding: 4px 40px 8px; } .of-subline { padding: 0 40px 8px; } .of-tfilters { margin: 10px 40px 8px; } }
 </style>
 </head>
 <body>
@@ -1627,8 +1659,8 @@
         </div>
       </div>
 
-      <!-- Rekorlar -->
-      <div style="padding:16px 20px 0;">
+      <!-- Rekorlar (kaldirildi: dekoratif) -->
+      <div style="padding:16px 20px 0;" hidden data-retired="records">
         <div style="font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:10px;">&#x2728; Rekorlar</div>
         <div id="aileRecords"></div>
       </div>
@@ -1807,36 +1839,36 @@
   <div id="settingsRoot" class="of-wrap"></div>
 </div>
 <div class="screen" id="screen-trades">
-  <div class="section-head">
-    <div><div class="section-title">Trades</div><div class="section-sub" id="tradesSub">Loading...</div></div>
-    <div style="display:flex;align-items:center;gap:6px;">
-      <button onclick="showExpiryCalendar()" aria-label="Vade takvimi" title="Vade takvimi" style="padding:5px 10px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;background:rgba(255,255,255,0.06);color:var(--text-3);font-size:13px;cursor:pointer;font-family:inherit;">Calendar</button>
-      <button id="groupToggleBtn" onclick="toggleTradeGrouping()" title="Ticker'a göre grupla" style="padding:5px 10px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;background:rgba(255,255,255,0.06);color:var(--text-3);font-size:13px;cursor:pointer;font-family:inherit;">Group</button>
-      <div style="display:flex;background:rgba(255,255,255,0.06);border-radius:8px;padding:2px;gap:2px;">
-        <button id="viewCards" onclick="setTradeView('cards')" style="padding:5px 10px;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:rgba(255,255,255,0.12);color:var(--text);font-family:inherit">Cards</button>
-        <button id="viewList"  onclick="setTradeView('list')"  style="padding:5px 10px;border:none;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:transparent;color:var(--text-3);font-family:inherit">List</button>
-      </div>
-      <div class="section-action" onclick="showAddTrade()">+ New</div>
+  <div class="of-trades-top">
+    <div class="of-tabs2" role="tablist" aria-label="Trade status">
+      <button type="button" role="tab" class="of-tab2" id="tradeTabOpen" data-status-tab="open" onclick="setTradesTab('open')">Open <span id="tradeCntOpen"></span></button>
+      <button type="button" role="tab" class="of-tab2" id="tradeTabClosed" data-status-tab="closed" onclick="setTradesTab('closed')">Closed <span id="tradeCntClosed"></span></button>
     </div>
+    <button type="button" class="of-btn of-btn-primary of-newtrade" onclick="showAddTrade()">+ New Trade</button>
   </div>
-  <!-- Yıl filtresi -->
-  <div class="filter-row year-row" id="tradesYearRow" style="padding:8px 16px 4px;">
-    <div class="filter-pill year-pill active" data-year="all">Tüm Yıllar</div>
-  </div>
-  <div class="year-divider" style="margin:0 16px;"></div>
-  <!-- Ticker arama -->
+  <div class="of-subline" id="tradesSub">Loading...</div>
+  <!-- Eski baslik kontrolleri: DOM'da gizli (Cards/List, Group, Calendar asagidaki Filters icinde) -->
+  <div hidden><div class="section-title"></div></div>
   <div class="of-search">
-    <input type="text" id="tradeTickerSearch" placeholder="Ticker ara... (örn: NVDA)"
+    <input type="text" id="tradeTickerSearch" placeholder="Search ticker (e.g. NVDA)"
       oninput="currentTickerFilter=this.value.trim().toUpperCase();renderTradeList()"
-      autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"
-      style="width:100%;box-sizing:border-box;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:9px 14px;color:var(--text);font-size:13px;outline:none;font-family:var(--font-body);">
+      autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
   </div>
-  <div class="filter-row" id="statusFilterRow">
-    <div class="filter-pill active" data-status-filter="all">All</div>
-    <div class="filter-pill" data-status-filter="open">Open</div>
-    <div class="filter-pill" data-status-filter="closed">Closed</div>
-  </div>
-  <div class="filter-row" id="typeFilterRow">
+  <details class="of-tfilters"><summary>Filters &amp; view</summary>
+    <div class="of-tf-body">
+      <div class="of-tf-l">View</div>
+      <div class="of-tf-row">
+        <button type="button" class="of-ychip" id="viewCards" onclick="setTradeView('cards')">Cards</button>
+        <button type="button" class="of-ychip" id="viewList" onclick="setTradeView('list')">List</button>
+        <button type="button" class="of-ychip" id="groupToggleBtn" onclick="toggleTradeGrouping()">Group by ticker</button>
+        <button type="button" class="of-ychip" onclick="showExpiryCalendar()">Expiry calendar</button>
+      </div>
+      <div class="of-tf-l">Opening year</div>
+      <div class="filter-row year-row" id="tradesYearRow"><div class="filter-pill year-pill active" data-year="all">All years</div></div>
+      <div class="of-tf-l">Opening month</div>
+      <div class="filter-row" id="monthFilterRow"><div class="filter-pill active" data-month="all">All Months</div></div>
+      <div class="of-tf-l">Strategy</div>
+      <div class="filter-row" id="typeFilterRow">
     <div class="filter-pill" data-type-filter="CSP">CSP</div>
     <div class="filter-pill" data-type-filter="PCS">PCS</div>
     <div class="filter-pill" data-type-filter="CC">CC</div>
@@ -1851,14 +1883,18 @@
     <div class="filter-pill" data-type-filter="Long Put">Long Put</div>
     <div class="filter-pill" data-type-filter="LEAPS">LEAPS</div>
   </div>
-  <div class="filter-row" id="monthFilterRow">
-    <div class="filter-pill active" data-month="all">All Months</div>
+    </div>
+  </details>
+  <div class="filter-row" id="statusFilterRow" hidden>
+    <div class="filter-pill" data-status-filter="all">All</div>
+    <div class="filter-pill" data-status-filter="open">Open</div>
+    <div class="filter-pill" data-status-filter="closed">Closed</div>
   </div>
   <div id="dteFilterChip"></div>
   <div class="trade-list" id="tradeList"></div>
 
   <!-- PLANNED TRADES -->
-  <div style="padding:0 16px 20px">
+  <div style="padding:0 16px 20px" hidden data-retired="planned-trades-ui">
     <div style="display:flex;align-items:center;justify-content:space-between;margin:20px 0 12px">
       <div style="font-size:12px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.5px">Planned Trades</div>
       <button id="addPlanBtn" style="background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);border-radius:8px;padding:6px 14px;color:var(--info);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">+ Add Plan</button>
@@ -1873,6 +1909,8 @@
     <div><div class="section-title">Statistics</div><div class="section-sub" id="statsSub">Loading...</div></div>
   </div>
   <div id="analyticsRoot"></div>
+  <!-- Eski "Klasik istatistikler" (tekrar eden grafikler): gizli, DOM'da duruyor -->
+  <div id="statsLegacy" hidden>
   <div class="cc-perf-t">Klasik istatistikler</div>
   <div class="filter-row year-row" id="statYearRow">
     <div class="filter-pill year-pill active" data-year="all">Tüm Yıllar</div>
@@ -1955,9 +1993,9 @@
       <span style="color:var(--loss)">■ Kayıp</span>
     </div>
   </div>
+  </div>
 </div>
 
-<!-- ═══════════════════════ RISK ═══════════════════════ -->
 <div class="screen" id="screen-risk">
   <div id="commandCenter" class="cc-wrap"></div>
   <div class="section-head">
@@ -1973,7 +2011,7 @@
   </div>
 
   <!-- Black Swan Simulator -->
-  <div class="risk-section mx" style="margin-top:12px;">
+  <div class="risk-section mx" style="margin-top:12px;" hidden data-retired="black-swan">
     <div class="risk-title">&#x1F9CA; Black Swan Simulator</div>
     <div class="card" style="padding:16px;">
       <div style="font-size:11px;color:var(--text-3);margin-bottom:12px;">Piyasanın bu kadar hareket etmesi durumunda tahmini portföy etkisi:</div>
@@ -2017,11 +2055,11 @@
     <button onclick="exportData()" style="flex:1;min-width:140px;background:var(--purple-dim);border:1px solid rgba(139,92,246,.3);border-radius:12px;padding:14px;color:var(--purple);font-family:var(--font-head);font-size:14px;font-weight:600;cursor:pointer;">&#x1F4E4; Export JSON</button>
     <button onclick="importData()" style="flex:1;min-width:140px;background:var(--info-dim);border:1px solid rgba(59,130,246,.3);border-radius:12px;padding:14px;color:var(--info);font-family:var(--font-head);font-size:14px;font-weight:600;cursor:pointer;">&#x1F4E5; Import JSON</button>
     <button onclick="exportCSV()" style="flex:1;min-width:140px;background:rgba(34,197,94,0.10);border:1px solid rgba(34,197,94,.3);border-radius:12px;padding:14px;color:var(--profit);font-family:var(--font-head);font-size:14px;font-weight:600;cursor:pointer;">&#x1F4CA; Export CSV</button>
-    <button onclick="showIBKRImport()" style="flex:1;min-width:140px;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:14px;color:var(--warn);font-family:var(--font-head);font-size:14px;font-weight:600;cursor:pointer;">&#x1F916; IBKR Import</button>
-    <button onclick="showSpreadReport()" style="flex:1;min-width:140px;background:rgba(236,72,153,0.10);border:1px solid rgba(236,72,153,.3);border-radius:12px;padding:14px;color:#EC4899;font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">&#x1F4E3; Spread Raporu</button>
-    <button onclick="showXReport()" style="flex:1;min-width:140px;background:rgba(29,155,240,0.12);border:1px solid rgba(29,155,240,.35);border-radius:12px;padding:14px;color:#1D9BF0;font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">&#x1D54F; Payla&#x15F;&#x131;m Raporu</button>
+    <!-- IBKR CSV import: arayuzden kaldirildi (showIBKRImport fonksiyonu ve olusturdugu islemler duruyor) -->
+    <button onclick="showSpreadReport()" style="flex:1;min-width:140px;background:rgba(236,72,153,0.10);border:1px solid rgba(236,72,153,.3);border-radius:12px;padding:14px;color:#EC4899;font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">Spread Report (Reddit)</button>
+    <button onclick="showXReport()" style="flex:1;min-width:140px;background:rgba(29,155,240,0.12);border:1px solid rgba(29,155,240,.35);border-radius:12px;padding:14px;color:#1D9BF0;font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">&#x1D54F; X Share Report</button>
     <button onclick="showMtdReport()" style="flex:1;min-width:140px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:14px;color:var(--accent);font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">MTD Report</button>
-    <button onclick="showScreenshotImport()" style="flex:1;min-width:140px;background:rgba(59,130,246,0.10);border:1px solid rgba(59,130,246,.3);border-radius:12px;padding:14px;color:#3B82F6;font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">&#x1F4F8; Ekran G&#xF6;r&#xFC;nt&#xFC;s&#xFC;</button>
+    <button onclick="showScreenshotImport()" style="flex:1;min-width:140px;background:rgba(59,130,246,0.10);border:1px solid rgba(59,130,246,.3);border-radius:12px;padding:14px;color:#3B82F6;font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;">&#x1F4F8; Screenshot Import</button>
   </div>
   <div id="ibkrImportStatus" style="display:none;margin:0 20px 12px;padding:10px 14px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);border-radius:10px;font-size:13px;color:var(--profit);"></div>
   <div class="filter-row year-row" id="reportYearRow" style="margin:0 0 4px;">
@@ -2037,7 +2075,7 @@
   <!-- Share Card -->
   <div style="margin:16px 20px 20px;">
     <button onclick="exportShareCard()" style="width:100%;background:linear-gradient(135deg,rgba(139,92,246,0.15),rgba(59,130,246,0.10));border:1px solid rgba(139,92,246,0.3);border-radius:12px;padding:14px;color:var(--purple);font-family:var(--font-head);font-size:14px;font-weight:600;cursor:pointer;">
-      &#x1F5BC; Performans Kartı — PNG İndir
+      &#x1F5BC; Performance Card (PNG)
     </button>
     <canvas id="shareCardCanvas" style="display:none;"></canvas>
   </div>
@@ -7246,7 +7284,7 @@ function ccApplyCallAway(id, date, stockPositionId){
 // Tek ortak veri kumesi (getAnalyticsDataset) + tek model
 // (buildAnalyticsModel). Butun sekmeler ayni filtreden okur. Veri kumesi
 // ve model, veri ya da filtre degismedikce yeniden hesaplanmaz.
-var anState = { filters:{ status:'all' }, profile:'current', tab:'overview', strategySort:'trades', tickerSort:'trades', tickerSearch:'',
+var anState = { filters:{ status:'all' }, profile:'current', tab:'strategies', strategySort:'trades', tickerSort:'trades', tickerSearch:'',
                 matrixX:'ivr', matrixY:'delta', distMode:'pnl', monthRange:'all', monthYear:'', monthFrom:'', monthTo:'', setup:{} };
 var _anDsCache = null, _anModelCache = null;
 function anSourceTrades(){
@@ -7332,7 +7370,7 @@ function anSvgEquity(dd){
     + (lo < 0 ? '<text x="' + (P.l - 6) + '" y="' + (y(lo) + 4) + '" text-anchor="end" class="an-ax">' + ccMoney(lo) + '</text>' : '')
     + '<text x="' + P.l + '" y="' + (H - 6) + '" class="an-ax">' + escHtml(dd.curve[0].date) + '</text>'
     + '<text x="' + (W - P.r) + '" y="' + (H - 6) + '" text-anchor="end" class="an-ax">' + escHtml(dd.curve[dd.curve.length - 1].date) + '</text></svg>'
-    + '<div class="an-leg"><span><i style="background:var(--info)"></i>Kümülatif gerçekleşen P&L (kapanış tarihine göre)</span><span><i style="background:var(--loss);opacity:.4"></i>Zirveden düşüş</span></div>';
+    + '<div class="an-leg"><span><i style="background:var(--info)"></i>Cumulative realized P&L (by close date)</span><span><i style="background:var(--loss);opacity:.4"></i>Drawdown from peak</span></div>';
 }
 function anSvgHist(d){
   if(!d.n) return '<div class="cc-empty">Dağılım için kapalı işlem yok' + (d.mode === 'roc' ? ' (ROC hesaplanabilen)' : '') + '.</div>';
@@ -7362,7 +7400,7 @@ function anSvgHist(d){
 }
 
 // ── Ana render ────────────────────────────────────────────────────────
-var AN_TABS = [['overview', 'Genel bakış'], ['conditions', 'Giriş koşulları'], ['strategies', 'Stratejiler'], ['tickers', 'Tickerlar'], ['time', 'Zaman'], ['exits', 'Çıkışlar'], ['setup', 'Setup']];
+var AN_TABS = [['strategies', 'Strategy'], ['tickers', 'Ticker'], ['time', 'Monthly'], ['risk', 'Risk-adjusted'], ['conditions', 'Entry'], ['exits', 'Exits'], ['setup', 'Setup']];
 function renderAnalytics(){
   var root = document.getElementById('analyticsRoot'); if(!root) return;
   if(typeof ACTIVE_PROFILE === 'undefined' || !ACTIVE_PROFILE) return;
@@ -7377,29 +7415,30 @@ function renderAnalytics(){
   h += typeof ofPeriodBar === 'function' ? ofPeriodBar() : '';
   if(anState.followGlobal === false) h += '<div class="of-override">Analytics is using its own dates (' + E(f.from || 'start') + ' → ' + E(f.to || 'today') + '). <button type="button" class="of-link" onclick="anFollowGlobal()">Follow global period</button></div>';
   // Filtre cubugu (tum analizler icin tek)
-  h += '<details class="cc-sec an-filters" ' + (window.innerWidth >= 768 ? 'open' : '') + '><summary class="cc-sec-t">Filters' + (M.activeFilters.length ? ' · ' + M.activeFilters.length : '') + '</summary><div class="an-fgrid">'
-    + '<label>Başlangıç (açılış)' + inp('anf_from', 'from', '', 'date') + '</label><label>Bitiş (açılış)' + inp('anf_to', 'to', '', 'date') + '</label>'
-    + '<label>Profil' + sel('anf_profile', anState.profile, [['current', 'Aktif profil'], ['all', 'Tüm profiller']].concat(CLOUD_PROFILE_IDS.map(function(p){ return [p, p]; })), "anState.profile=this.value;renderAnalytics()") + '</label>'
-    + '<label>Strateji' + sel('anf_strategy', f.strategy || 'all', [['all', 'Tümü']].concat(Object.keys(strategies).sort().map(function(s){ return [s, typeLabelFull(s)]; })), "anSetFilter('strategy',this.value)") + '</label>'
-    + '<label>Ticker' + inp('anf_ticker', 'ticker', 'ör. NVDA', 'text') + '</label>'
-    + '<label>Yön' + sel('anf_dir', f.direction || 'all', [['all', 'Tümü'], ['short', 'Short'], ['long', 'Long']], "anSetFilter('direction',this.value)") + '</label>'
-    + '<label>Durum' + sel('anf_status', f.status || 'all', [['all', 'Tümü'], ['closed', 'Kapalı'], ['open', 'Açık']], "anSetFilter('status',this.value)") + '</label>'
-    + '<label>Hesap sahibi' + sel('anf_owner', f.subOwner || 'all', [['all', 'Tümü']].concat(Object.keys(owners).sort().map(function(o){ return [o, o]; })), "anSetFilter('subOwner',this.value)") + '</label>'
-    + '<label>Giriş DTE min–max<span class="an-pair">' + inp('anf_dmin', 'dteMin', 'min') + inp('anf_dmax', 'dteMax', 'max') + '</span></label>'
-    + '<label>Giriş delta min–max<span class="an-pair">' + inp('anf_lmin', 'deltaMin', '0.10') + inp('anf_lmax', 'deltaMax', '0.30') + '</span></label>'
-    + '<label>Giriş IVR min–max<span class="an-pair">' + inp('anf_imin', 'ivrMin', 'min') + inp('anf_imax', 'ivrMax', 'max') + '</span></label>'
+  var _afs = M.activeFilters.filter(function(a){ return anState.followGlobal === false || !/^(Başlangıç|Bitiş)/.test(a); });
+  h += '<details class="cc-sec an-filters"><summary class="cc-sec-t">Filters' + (_afs.length ? ' · ' + _afs.length : '') + '</summary><div class="an-fgrid">'
+    + '<label>From (opening date)' + inp('anf_from', 'from', '', 'date') + '</label><label>To (opening date)' + inp('anf_to', 'to', '', 'date') + '</label>'
+    + '<label>Profile' + sel('anf_profile', anState.profile, [['current', 'Active profile'], ['all', 'All profiles']].concat(CLOUD_PROFILE_IDS.map(function(p){ return [p, p]; })), "anState.profile=this.value;renderAnalytics()") + '</label>'
+    + '<label>Strategy' + sel('anf_strategy', f.strategy || 'all', [['all', 'All']].concat(Object.keys(strategies).sort().map(function(s){ return [s, typeLabelFull(s)]; })), "anSetFilter('strategy',this.value)") + '</label>'
+    + '<label>Ticker' + inp('anf_ticker', 'ticker', 'e.g. NVDA', 'text') + '</label>'
+    + '<label>Direction' + sel('anf_dir', f.direction || 'all', [['all', 'All'], ['short', 'Short'], ['long', 'Long']], "anSetFilter('direction',this.value)") + '</label>'
+    + '<label>Status' + sel('anf_status', f.status || 'all', [['all', 'All'], ['closed', 'Closed'], ['open', 'Open']], "anSetFilter('status',this.value)") + '</label>'
+    + '<label>Account owner' + sel('anf_owner', f.subOwner || 'all', [['all', 'All']].concat(Object.keys(owners).sort().map(function(o){ return [o, o]; })), "anSetFilter('subOwner',this.value)") + '</label>'
+    + '<label>Entry DTE min–max<span class="an-pair">' + inp('anf_dmin', 'dteMin', 'min') + inp('anf_dmax', 'dteMax', 'max') + '</span></label>'
+    + '<label>Entry delta min–max<span class="an-pair">' + inp('anf_lmin', 'deltaMin', '0.10') + inp('anf_lmax', 'deltaMax', '0.30') + '</span></label>'
+    + '<label>Entry IVR min–max<span class="an-pair">' + inp('anf_imin', 'ivrMin', 'min') + inp('anf_imax', 'ivrMax', 'max') + '</span></label>'
     + '<button type="button" class="of-btn of-btn-primary an-sheet-done" onclick="this.closest(\'details\').open=false">Done</button>'
     + '</div></details>';
-  h += '<div class="an-bar">' + (M.activeFilters.length || anState.profile !== 'current' ? M.activeFilters.concat(anState.profile !== 'current' ? ['Profil: ' + anState.profile] : []).map(function(a){ return '<span class="cc-chip">' + E(a) + '</span>'; }).join('') + '<button class="cc-link" onclick="anClearFilters()">Clear all</button>' : '<span class="an-sub">Filtre yok — ' + (anState.profile === 'current' ? 'aktif profil' : anState.profile) + ', tüm işlemler</span>')
+  h += '<div class="an-bar">' + (_afs.length || anState.profile !== 'current' ? _afs.concat(anState.profile !== 'current' ? ['Profile: ' + anState.profile] : []).map(function(a){ return '<span class="cc-chip">' + E(a) + '</span>'; }).join('') + '<button class="cc-link" onclick="anClearFilters()">Clear all</button>' : '<span class="an-sub">Filtre yok — ' + (anState.profile === 'current' ? 'aktif profil' : anState.profile) + ', tüm işlemler</span>')
     + '<span style="flex:1"></span><button class="cc-link" onclick="anExport(\'csv\')">CSV</button><button class="cc-link" onclick="anExport(\'json\')">JSON</button></div>';
-  // Veri kalitesi
-  h += '<div class="cc-sec an-dq"><div class="cc-sec-t" style="margin-bottom:6px">Veri kalitesi</div><div class="an-dq-g">'
-    + [['Analiz edilen kapalı işlem', q.closedAnalyzed], ['Deltası eksik', q.missingDelta], ['IVR eksik', q.missingIvr], ['Teminatı eksik (short)', q.missingCollateral], ['Maks. kârı bilinmeyen', q.missingMaxProfit], ['Tutma süresi eksik', q.missingHolding]]
-      .map(function(x){ return '<div><span class="an-sub">' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '</div>'
-    + '<div class="cc-note">Yalnızca geçmişte gözlenen sonuçlar — tahmin ya da öneri değildir. Giriş koşulu analizleri yalnızca girişte kayıtlı değerleri (giriş DTE\'si = açılış→vade, giriş deltası, giriş IVR\'si) kullanır; güncel fiyat, delta ya da IV kullanılmaz. Çıkış analizleri yalnızca kapanışta bilinen değerleri kullanır.</div></div>';
   // Sekmeler
   h += '<div class="an-tabs" role="tablist">' + AN_TABS.map(function(t){ return '<button role="tab" aria-selected="' + (anState.tab === t[0]) + '" class="an-tab' + (anState.tab === t[0] ? ' on' : '') + '" onclick="anState.tab=\'' + t[0] + '\';renderAnalytics()">' + t[1] + '</button>'; }).join('') + '</div>';
-  h += '<div class="an-body">' + anRenderTab(M, ds) + '</div></div>';
+  // Data quality (collapsed, below the analysis)
+  var _dq = '<details class="cc-sec an-dq"><summary class="cc-sec-t">Data quality</summary><div class="an-dq-g" style="margin-top:10px">'
+    + [['Closed trades analyzed', q.closedAnalyzed], ['Missing delta', q.missingDelta], ['Missing IVR', q.missingIvr], ['Missing collateral (short)', q.missingCollateral], ['Max profit unknown', q.missingMaxProfit], ['Missing hold time', q.missingHolding]]
+      .map(function(x){ return '<div><span class="an-sub">' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '</div>'
+    + '<div class="cc-note">Historical results only — not a forecast or a recommendation. Entry analyses use values recorded at entry (entry DTE = open → expiry, entry delta, entry IVR); live price, delta and IV are not used. Exit analyses use values known at close.</div></details>';
+  h += '<div class="an-body">' + anRenderTab(M, ds) + '</div>' + _dq + '</div>';
   root.innerHTML = h;
 }
 function anSetFilter(k, v){
@@ -7420,6 +7459,103 @@ function anSec(title, body, right){ return '<div class="cc-sec"><div class="cc-s
 function anBucketSection(title, b, cols, note){
   return anSec(title, '<div class="an-list">' + b.buckets.map(function(g){ return anGroupCard(g, anCols(cols)); }).join('') + '</div>'
     + '<div class="cc-note">' + (note || '') + (b.excluded ? ' ' + b.excluded + ' işlem bu alan eksik olduğu için hariç tutuldu.' : '') + (b.outOfRange ? ' ' + b.outOfRange + ' işlem kova aralığı dışında.' : '') + '</div>');
+}
+
+// ═══════════════════ ANALYTICS: dort ana analiz (kohort) ═══════════════════
+// Tum tablolar secili filtreden (global donem dahil) gelen satirlari kullanir;
+// islem sayisi ACILIS kohortudur (acik + kapali), performans kapali islemlerden.
+function anMeanOf(a){ return a.length ? a.reduce(function(s, x){ return s + x; }, 0) / a.length : null; }
+function anCohortGroup(rows, keyFn){
+  var g = {};
+  rows.forEach(function(r){ var k = keyFn(r); if(k === null || k === undefined || k === '') return; (g[k] = g[k] || []).push(r); });
+  return Object.keys(g).map(function(k){
+    var rs = g[k], st = anStats(rs), agg = calcAggregateROC(rs.map(function(r){ return r.t; }));
+    return { key:k, rows:rs, count:rs.length, closed:rs.filter(function(r){ return r.closed; }).length, st:st,
+             avgColl:anMeanOf(rs.filter(function(r){ return r.collateral !== null; }).map(function(r){ return r.collateral; })),
+             roc:agg.roc, rocCovered:agg.covered };
+  });
+}
+function anTbl(head, body, note){
+  return '<div class="of-tscroll"><table class="of-table of-compact an-tbl"><thead><tr>' + head.map(function(h, i){ return '<th' + (i ? ' class="n"' : '') + '>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+    + (note ? '<div class="cc-note" style="margin-top:8px">' + note + '</div>' : '');
+}
+function anPfTxt(pf){ if(!pf) return '<span class="of-na">—</span>'; if(pf.infinite) return '∞'; return pf.value === null || pf.value === undefined ? '<span class="of-na">—</span>' : (+pf.value).toFixed(2); }
+function anClr(v){ return (v === null || v === undefined || !isFinite(v)) ? 'var(--text-tertiary)' : v > 0 ? 'var(--success-text)' : v < 0 ? 'var(--danger-text)' : 'var(--text-primary)'; }
+function anNaCell(){ return '<span class="of-na">—</span>'; }
+function anPerfRow(label, g, cols){
+  var st = g.st, cells = { trades:g.count + (g.count !== g.closed ? '<span class="an-sub"> · ' + g.closed + ' closed</span>' : ''),
+    pnl:st.totalPnl === null ? anNaCell() : '<span class="privacy-val" style="color:' + anClr(st.totalPnl) + '">' + ccMoney(st.totalPnl, true) + '</span>',
+    wr:st.winRate === null ? anNaCell() : ccPct(st.winRate, 0),
+    pf:anPfTxt(st.profitFactor),
+    aw:st.avgWinner === null ? anNaCell() : '<span class="privacy-val">' + ccMoney(st.avgWinner, true) + '</span>',
+    al:st.avgLoser === null ? anNaCell() : '<span class="privacy-val">' + ccMoney(st.avgLoser, true) + '</span>',
+    hold:st.avgHold === null ? anNaCell() : (Math.round(st.avgHold * 10) / 10) + 'd',
+    coll:g.avgColl === null ? anNaCell() : '<span class="privacy-val">' + ccMoney(g.avgColl) + '</span>',
+    roc:g.roc === null ? anNaCell() : '<span style="color:' + anClr(g.roc) + '">' + ccPct(g.roc, 1) + '</span>' };
+  return '<tr><td class="tk">' + label + '</td>' + cols.map(function(c){ return '<td class="n">' + cells[c] + '</td>'; }).join('') + '</tr>';
+}
+function anTabStrategies(ds){
+  var E = escHtml, list = anCohortGroup(ds.rows, function(r){ return r.strategy; }).sort(function(a, b){ return b.count - a.count; });
+  var cols = ['trades', 'pnl', 'wr', 'pf', 'aw', 'al', 'hold', 'coll', 'roc'];
+  var body = list.map(function(g){ return anPerfRow('<span class="of-sdot" style="background:' + _ofTypeColor(g.key) + '"></span>' + E(typeLabel(g.key)), g, cols); }).join('');
+  return anSec('Strategy performance', list.length
+    ? anTbl(['Strategy', 'Trades', 'Net P&amp;L', 'Win rate', 'Profit factor', 'Avg win', 'Avg loss', 'Avg hold', 'Avg collateral', 'ROC'], body,
+        'Trades are counted by opening date. P&amp;L, win rate and hold time come from closed trades; ROC = realized ÷ cash collateral (CC / PMCC and debit trades have none and are left out).')
+    : '<div class="cc-empty">No trades opened in this period.</div>');
+}
+function anTabTickers(ds){
+  var E = escHtml, q = String(anState.tickerSearch || '').trim().toUpperCase();
+  var list = anCohortGroup(ds.rows, function(r){ return r.ticker; }).filter(function(g){ return !q || g.key.indexOf(q) >= 0; })
+    .sort(function(a, b){ return b.count - a.count || (b.st.totalPnl || 0) - (a.st.totalPnl || 0); });
+  var cols = ['trades', 'pnl', 'wr', 'al', 'coll', 'roc'];
+  var body = list.slice(0, 200).map(function(g){ return anPerfRow(E(g.key), g, cols); }).join('');
+  return anSec('Ticker performance', '<div class="an-mxsel"><input id="an_tsearch" type="search" placeholder="Search ticker" value="' + E(anState.tickerSearch || '') + '" oninput="anState.tickerSearch=this.value;anRerenderBody()"></div>'
+    + (list.length ? anTbl(['Ticker', 'Trades', 'Net P&amp;L', 'Win rate', 'Avg loss', 'Avg collateral', 'ROC'], body, list.length > 200 ? 'Showing the first 200 tickers.' : '') : '<div class="cc-empty">No matching trades.</div>'));
+}
+function anTabMonthly(ds){
+  var E = escHtml, byYM = anCohortGroup(ds.rows, function(r){ return r.entryYM; });
+  var years = {}; byYM.forEach(function(g){ years[g.key.slice(0, 4)] = 1; });
+  var ys = Object.keys(years).sort().reverse();
+  if(!ys.length) return anSec('Monthly cohorts', '<div class="cc-empty">No trades opened in this period.</div>');
+  var yr = (anState.cohortYear && years[anState.cohortYear]) ? anState.cohortYear : ys[0];
+  var chips = '<div class="of-ychips" style="margin-bottom:12px">' + ys.map(function(y){ return '<button type="button" class="of-ychip' + (y === yr ? ' on' : '') + '" onclick="anState.cohortYear=\'' + y + '\';renderAnalytics()">' + y + '</button>'; }).join('') + '</div>';
+  var months = [];
+  for(var m = 1; m <= 12; m++){
+    var key = yr + '-' + String(m).padStart(2, '0'), g = byYM.filter(function(x){ return x.key === key; })[0];
+    months.push({ key:key, label:COH_MONTHS_EN[m - 1], g:g || null });
+  }
+  var maxAbs = Math.max.apply(null, months.map(function(x){ return x.g && x.g.st.totalPnl !== null ? Math.abs(x.g.st.totalPnl) : 0; }).concat([1]));
+  var bars = '<div class="an-cbars" role="img" aria-label="Realized P&amp;L by opening month">' + months.map(function(x){
+    var v = x.g && x.g.st.totalPnl !== null ? x.g.st.totalPnl : 0, h = Math.max(v ? 3 : 0, Math.round(Math.abs(v) / maxAbs * 62));
+    return '<div class="an-cbar"><div class="an-cbar-t">' + (v > 0 ? '<i style="height:' + h + 'px;background:var(--success)"></i>' : '') + '</div><div class="an-cbar-b">' + (v < 0 ? '<i style="height:' + h + 'px;background:var(--danger)"></i>' : '') + '</div><span>' + x.label + '</span></div>';
+  }).join('') + '</div>';
+  var body = months.filter(function(x){ return x.g; }).map(function(x){
+    var g = x.g, st = g.st, prem = g.rows.filter(function(r){ return r.direction === 'short'; }).reduce(function(s, r){ return s + (calcTradePremium(r.t) || 0); }, 0);
+    var open = g.count - g.closed;
+    return '<tr><td class="tk">' + x.label + ' ' + yr + '</td><td class="n">' + g.count + '</td><td class="n">' + g.closed + '</td><td class="n">' + (open ? '<b>' + open + '</b>' : '<span class="of-na">0</span>') + '</td>'
+      + '<td class="n privacy-val" style="color:' + anClr(st.totalPnl) + '">' + (st.totalPnl === null ? '—' : ccMoney(st.totalPnl, true)) + '</td><td class="n"><span class="of-na">not tracked</span></td>'
+      + '<td class="n privacy-val">' + ccMoney(prem) + '</td><td class="n">' + (st.winRate === null ? '—' : ccPct(st.winRate, 0)) + '</td></tr>';
+  }).join('');
+  return anSec('Monthly cohorts', chips + bars + anTbl(['Opening month', 'Opened', 'Closed', 'Open', 'Realized', 'Unrealized', 'Premium', 'Win rate'], body,
+    'Each trade stays in the month it was opened, even if it closes later. Recent months can still hold open trades, so compare them with mature months carefully.'));
+}
+function anTabRisk(M, ds){
+  var O = M.overview, trades = ds.rows.map(function(r){ return r.t; });
+  var vm = null; try { vm = getCommandCenterVM(); } catch(e){}
+  var C = cohortMetrics(trades, { from:null, to:null }, { portfolioBase:vm ? vm.portfolioBase : 0 });
+  var ratio = (O.avgWinner !== null && O.avgLoser !== null && O.avgLoser !== 0) ? O.avgWinner / Math.abs(O.avgLoser) : null;
+  var dd = M.drawdown;
+  var tile = function(l, v, s, c){ return '<div class="of-sec-m"><div class="of-sec-l">' + l + '</div><div class="of-sec-v privacy-val" style="color:' + (c || 'var(--text-primary)') + '">' + v + '</div><div class="of-sec-s">' + (s || '') + '</div></div>'; };
+  var NA = '<span class="of-na">—</span>';
+  return anSec('Risk-adjusted performance', '<div class="of-secs">'
+      + tile('Profit factor', anPfTxt(O.profitFactor), 'gross win ÷ gross loss')
+      + tile('Max drawdown', O.maxDrawdown === null ? NA : ccMoney(-O.maxDrawdown), 'closed trades, by close date', O.maxDrawdown ? 'var(--danger-text)' : null)
+      + tile('Win / loss ratio', ratio === null ? NA : ratio.toFixed(2), 'avg win ÷ avg loss')
+      + tile('Realized ROC', C.realizedROC === null ? NA : ccPct(C.realizedROC, 1), 'realized ÷ avg daily collateral', anClr(C.realizedROC))
+      + tile('Collateral utilization', C.utilization === null ? NA : ccPct(C.utilization, 0), C.portfolioBase ? 'avg daily ÷ ' + (vm && vm.portfolioBaseLabel === 'NLV' ? 'NLV' : 'portfolio size') : 'set NLV or portfolio size')
+      + tile('Avg daily collateral', C.avgDailyCollateral === null ? NA : ccMoney(C.avgDailyCollateral), C.collateralWindow.windowDays ? 'time-weighted · ' + C.collateralWindow.windowDays + ' days' : '')
+      + '</div>')
+    + anSec('Realized equity and drawdown', anSvgEquity(dd), '<span class="cc-note">by close date</span>');
 }
 function anRenderTab(M, ds){
   var O = M.overview, E = escHtml, t = anState.tab;
@@ -7461,19 +7597,23 @@ function anRenderTab(M, ds){
         + mx.grid.map(function(row, i){ return '<tr><th>' + E(mx.ys[i]) + '</th>' + row.map(cell).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
         + '<div class="cc-note">Hücre tonu yalnızca örnek büyüklüğünü gösterir (iyi/kötü değil). ' + mx.excluded + ' işlem, iki boyuttan biri eksik olduğu için dışarıda.</div>');
   }
-  if(t === 'strategies'){
+  if(t === 'strategies') return anTabStrategies(ds);
+  if(t === 'tickers') return anTabTickers(ds);
+  if(t === 'time') return anTabMonthly(ds);
+  if(t === 'risk') return anTabRisk(M, ds);
+  if(t === 'strategies_legacy'){
     var srt = sortSel('strategySort');
     return anSec('Strateji karşılaştırması', srt + '<div class="an-list">' + M.strategies.map(function(g){ return anGroupCard(Object.assign({}, g, { label:typeLabelFull(g.key) }), anCols(['wr', 'tot', 'avg', 'exp', 'wlb', 'med', 'aw', 'al', 'pf', 'roc', 'ann', 'hold', 'dd'])); }).join('') + '</div>'
       + (M.strategies.length ? '' : '<div class="cc-empty">Filtreye uyan kapalı işlem yok.</div>') + '<div class="cc-note">Sıralama yalnızca seçilen metriğe göredir; sıralama bir değerlendirme değildir.</div>');
   }
-  if(t === 'tickers'){
+  if(t === 'tickers_legacy'){
     var s = (anState.tickerSearch || '').toUpperCase();
     var list = M.tickers.filter(function(g){ return !s || g.key.indexOf(s) >= 0; });
     return anSec('Ticker analizi', '<div class="an-mxsel"><input id="an_tsearch" type="search" placeholder="Ticker ara" value="' + E(anState.tickerSearch) + '" oninput="anState.tickerSearch=this.value;anRerenderBody()">' + sortSel('tickerSort') + '</div>'
       + '<div class="an-list">' + list.map(function(g){ return anGroupCard(g, anCols(['wr', 'tot', 'avg', 'exp', 'pf', 'roc', 'ann', 'hold']), { lowSample:true }); }).join('') + '</div>'
       + (list.length ? '' : '<div class="cc-empty">Eşleşen ticker yok.</div>') + '<div class="cc-note">Yalnızca geçmiş işlem performansı; yatırım değerlendirmesi değildir. LOW SAMPLE: 5\'ten az işlem (nesnel örnek uyarısı).</div>');
   }
-  if(t === 'time'){
+  if(t === 'time_legacy'){
     var months = M.monthly.filter(function(g){
       if(anState.monthRange === 'year' && anState.monthYear) return g.key.slice(0, 4) === anState.monthYear;
       if(anState.monthRange === 'custom') return (!anState.monthFrom || g.key >= anState.monthFrom) && (!anState.monthTo || g.key <= anState.monthTo);
@@ -7674,7 +7814,7 @@ function renderCommandCenter(){
   var mv = function(v, signed){ return v === null || v === undefined || !isFinite(v) ? ofNA() : '<span class="privacy-val ' + ofMoneyCls(signed ? v : null) + '">' + ccMoney(v, signed) + '</span>'; };
   var h = '';
   // L2: en onemli finansal bilgi
-  h += '<section class="of-hero" aria-label="Portföy özeti"><div class="of-hero-main">'
+  h += '<section class="of-hero cc-perf-snap" aria-label="Portföy özeti"><div class="of-hero-main">'
     + ofMetric('Realized P&L · this month', mv(s.monthly.value, true), s.monthly.closed + ' closed · opened in ' + E(s.monthly.month), 'xl')
     + '<div class="of-hero-side">' + ofMetric('Year to date', mv(s.ytd.value, true), s.ytd.closed + ' closed · ' + E(s.ytd.year), 'lg')
     + ofMetric('All time', mv(s.totalPnl.value, true), s.totalPnl.closedPositions + ' closed positions', 'lg') + '</div></div>'
@@ -7723,13 +7863,13 @@ function renderCommandCenter(){
   h += '<div class="cc-cols"><div class="cc-sec"><div class="cc-sec-h"><span class="cc-sec-t">Exposure</span><span class="cc-note" style="margin:0">thresholds: ticker ' + (X.thresholds.ticker ? X.thresholds.ticker + '%' : '—') + ' · sector ' + (X.thresholds.sector ? X.thresholds.sector + '%' : 'not set') + '</span></div>';
   if(!X.tickers.length) h += '<div class="cc-empty">No open positions.</div>';
   else {
-    h += '<table class="of-table of-compact"><thead><tr><th>Ticker</th><th class="n">Collateral</th><th class="n">% port.</th><th class="n">Max loss</th><th class="n">% risk</th></tr></thead><tbody>'
+    h += '<div class="of-tscroll"><table class="of-table of-compact"><thead><tr><th>Ticker</th><th class="n">Collateral</th><th class="n">% port.</th><th class="n">Max loss</th><th class="n">% risk</th></tr></thead><tbody>'
       + X.tickers.map(function(r){
         return '<tr><td class="tk">' + E(r.ticker) + ' <span style="color:var(--text-tertiary);font-weight:400">' + r.positions + '</span></td><td class="n privacy-val">' + ccMoney(r.collateral) + '</td>'
           + '<td class="n ' + (r.overThreshold ? 'of-over' : '') + '">' + ccPct(r.portfolioPct) + '</td><td class="n privacy-val">' + (r.unlimited ? 'unlimited' : ccMoney(r.maxLoss)) + '</td><td class="n">' + ccPct(r.riskPct) + '</td></tr>';
-      }).join('') + '</tbody></table>'
-      + '<table class="of-table of-compact" style="margin-top:16px"><thead><tr><th>Sector</th><th class="n">Positions</th><th class="n">Collateral</th><th class="n">% port.</th></tr></thead><tbody>'
-      + X.sectors.map(function(r){ return '<tr><td>' + E(r.sector) + '</td><td class="n">' + r.positions + '</td><td class="n privacy-val">' + ccMoney(r.collateral) + '</td><td class="n ' + (r.overThreshold ? 'of-over' : '') + '">' + ccPct(r.portfolioPct) + '</td></tr>'; }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table></div>'
+      + '<div class="of-tscroll"><table class="of-table of-compact" style="margin-top:16px"><thead><tr><th>Sector</th><th class="n">Positions</th><th class="n">Collateral</th><th class="n">% port.</th></tr></thead><tbody>'
+      + X.sectors.map(function(r){ return '<tr><td>' + E(r.sector) + '</td><td class="n">' + r.positions + '</td><td class="n privacy-val">' + ccMoney(r.collateral) + '</td><td class="n ' + (r.overThreshold ? 'of-over' : '') + '">' + ccPct(r.portfolioPct) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   h += '</div><div class="cc-sec"><div class="cc-sec-h"><span class="cc-sec-t">Expiry ladder</span><span class="cc-note" style="margin:0">select a row to filter trades</span></div>';
   if(!s.risk.openPositions) h += '<div class="cc-empty">No open positions.</div>';
@@ -8905,19 +9045,24 @@ var currentTradeView = 'list'; // 'cards' | 'list'
 var currentTickerFilter = ''; // Trades sayfası ticker arama
 var VERGI_TICKER_FILTER = ''; // Tax Table ticker arama
 
+// Trades: Open / Closed sekmeleri (eski All/Open/Closed filtresinin sade hali)
+function setTradesTab(st){
+  document.querySelectorAll('#statusFilterRow .filter-pill').forEach(function(x){ x.classList.toggle('active', x.dataset.statusFilter === st); });
+  renderTradeList(st, undefined);
+}
+function ofSyncTradeTabs(){
+  var st = (typeof currentFilter === 'string' && currentFilter) ? currentFilter : 'open';
+  [['open','tradeTabOpen'],['closed','tradeTabClosed']].forEach(function(x){
+    var b = document.getElementById(x[1]); if(!b) return;
+    var on = st === x[0] || (st === 'all' && x[0] === 'open');
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  var cv = document.getElementById('viewCards'), lv = document.getElementById('viewList'), gb = document.getElementById('groupToggleBtn');
+  if(cv) cv.classList.toggle('on', currentTradeView === 'cards'); if(lv) lv.classList.toggle('on', currentTradeView === 'list');
+  if(gb) gb.classList.toggle('on', !!_groupByTicker);
+}
 function setTradeView(v){
   currentTradeView = v;
-  var btnCards = document.getElementById('viewCards');
-  var btnList  = document.getElementById('viewList');
-  if(btnCards && btnList){
-    if(v === 'cards'){
-      btnCards.style.background='rgba(255,255,255,0.12)'; btnCards.style.color='var(--text)';
-      btnList.style.background='transparent'; btnList.style.color='var(--text-3)';
-    } else {
-      btnList.style.background='rgba(255,255,255,0.12)'; btnList.style.color='var(--text)';
-      btnCards.style.background='transparent'; btnCards.style.color='var(--text-3)';
-    }
-  }
   renderTradeList();
 }
 
@@ -8964,7 +9109,9 @@ function renderTradeList(filter, month){
     f.sort(function(a,b){if(!a.closed&&b.closed)return-1;if(a.closed&&!b.closed)return 1;return new Date(b.opened)-new Date(a.opened);});
   }
   var oc=all.filter(function(t){return!t.closed;}).length; var cc=all.filter(function(t){return!!t.closed;}).length;
-  var sub=document.getElementById('tradesSub'); if(sub)sub.textContent=all.length+' total · '+oc+' open · '+cc+' closed';
+  var sub=document.getElementById('tradesSub'); if(sub)sub.textContent=all.length+' trades in this view · '+oc+' open · '+cc+' closed';
+  var _co=document.getElementById('tradeCntOpen'), _cc=document.getElementById('tradeCntClosed'); if(_co)_co.textContent=oc; if(_cc)_cc.textContent=cc;
+  ofSyncTradeTabs();
   var listEl=document.getElementById('tradeList'); if(!listEl)return;
   listEl.onclick=function(e){
     var card=e.target.closest('[data-tid]');
@@ -10865,7 +11012,7 @@ var _groupByTicker=false;
 function toggleTradeGrouping(){
   _groupByTicker=!_groupByTicker;
   var btn=document.getElementById('groupToggleBtn');
-  if(btn){ btn.style.background=_groupByTicker?'rgba(139,92,246,0.2)':'rgba(255,255,255,0.06)'; btn.style.color=_groupByTicker?'var(--purple)':'var(--text-3)'; btn.style.borderColor=_groupByTicker?'rgba(139,92,246,0.35)':'rgba(255,255,255,0.1)'; }
+  if(false && btn){ btn.style.background=_groupByTicker?'rgba(139,92,246,0.2)':'rgba(255,255,255,0.06)'; btn.style.color=_groupByTicker?'var(--purple)':'var(--text-3)'; btn.style.borderColor=_groupByTicker?'rgba(139,92,246,0.35)':'rgba(255,255,255,0.1)'; }
   renderTradeList(currentFilter);
 }
 
@@ -14225,7 +14372,7 @@ function showScreenshotImport(){
 
   box.innerHTML =
     '<div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(59,130,246,0.12),rgba(139,92,246,0.08));">'
-    + '<div><div style="font-size:17px;font-weight:700;font-family:var(--font-head);color:var(--text);">📸 Ekran Görüntüsünden İşlem</div>'
+    + '<div><div style="font-size:17px;font-weight:700;font-family:var(--font-head);color:var(--text);">📸 Trades from a Screenshot</div>'
     + '<div style="font-size:11px;color:var(--text-3);margin-top:2px;">IBKR "Orders &amp; Trades" ekranı · bacaklar otomatik birleştirilir</div></div>'
     + '<button onclick="document.getElementById(\'shot-modal\').remove()" style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.08);border:none;color:var(--text-2);font-size:17px;cursor:pointer;">&times;</button>'
     + '</div>'
@@ -17995,8 +18142,6 @@ function switchScreen(name){
       x.classList.toggle('active', x.dataset.month===_curM);
     });
     // View butonlarını güncelle
-    var bc=document.getElementById('viewCards'), bl=document.getElementById('viewList');
-    if(bc&&bl){bc.style.background='transparent';bc.style.color='var(--text-3)';bl.style.background='rgba(255,255,255,0.12)';bl.style.color='var(--text)';}
     renderTradeList();
     renderPlannedList();
   }
