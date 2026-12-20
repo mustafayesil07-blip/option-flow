@@ -52,7 +52,11 @@ PR on top of that; nothing is merged to `main` without review.
 3. **NLV card** adds stored `t.pnl` of closed trades only (ignores partial closes), while the Command Center uses `calcTradePnl` — the two can disagree.
 4. **Open LEAPS** are not part of `getAllTrades()` (closed LEAPS are).
 5. **Unrealized P&L is not available**: the app tracks underlying stock prices, not option marks. It will be shown as "not tracked", never estimated.
-6. **Possible tax issue (not changed in this redesign):** a trade with partial closes in two different tax years may count all partials in each year. Tax methodology is out of scope; this will be reported with a reproducing test for a separate decision.
+6. **Tax: partial closes across two tax years — VERIFIED, not changed.** Reproduced with `tests/tax-findings.js` (fixed FX rate 10, one short put, 2 contracts, $200 premium, one contract closed in Dec 2025 for $40 and one in Jan 2026 for $60; true P&L $100 = 1,000 TL):
+   - **Still open (partial closes only):** the trade is listed in **both** 2025 and 2026, each time with the full matrah (1,000 TL), so 2,000 TL is declared instead of 1,000 TL.
+   - **Closed by the last partial:** the whole matrah (including the 2025 close) is attributed to **2026**; 2025 shows nothing.
+   - Cause: `calcTaxForTrade` always sums *all* partial closes against the *whole* opening premium, and the year selection only checks whether *any* partial falls in the year.
+   - Decision needed (tax methodology, so left untouched): allocate per partial close — each close realizes the proportional share of the opening premium at the opening FX rate, minus the close at its own FX rate, in the year of that close.
 
 ---
 
@@ -86,13 +90,33 @@ Opened count, closed / open split, gross premium, net premium, realized P&L (clo
 
 | Phase | Content | Guard |
 |---|---|---|
-| **A** (2–3) | Theme system (light/dark/system), premium restyle of shell, sidebar + 3-tab bar + More, theme-aware charts, theme colour meta | calc golden = 0 diff; screenshots light/dark |
-| **B** (4–5) | Cohort engine + global date selector + new Dashboard | cohort scenario tests 1–8; golden for untouched calcs |
-| **C** (6–7) | Trades (Open/Closed + New Trade), Analytics (strategy, ticker, monthly cohort, risk-adjusted), retained modules restyled, removals | module smoke tests (X share, screenshots, Family, Tax, backup/restore) |
-| **D** (8–10) | Responsive polish, full regression, docs | everything above |
+| **A** (2–3) ✅ | Theme system (light/dark/system), premium restyle of shell, sidebar + 3-tab bar + More, theme-aware charts, theme colour meta | calc golden = 0 diff; screenshots light/dark |
+| **B** (4–5) ✅ | Cohort engine + global date selector + new Dashboard | cohort scenario tests 1–8; golden for untouched calcs |
+| **C** (6–7) ✅ | Trades (Open/Closed + New Trade), Analytics (strategy, ticker, monthly cohort, risk-adjusted), retained modules restyled, removals | module smoke tests (X share, screenshots, Family, Tax, backup/restore) |
+| **D** (8–10) ✅ | Responsive polish, full regression, docs | everything above |
 
 ### Data integrity rules for every phase
 - No storage keys renamed, no records rewritten, no migrations.
 - Calculation functions are not edited unless a finding above is verified by a failing test first.
 - Tax formulas untouched.
 - Before merging a phase, export a JSON backup from Settings → Data (the app also keeps automatic backups in IndexedDB).
+
+
+---
+
+## 4. Phase C / D result (as shipped)
+
+**Trades:** Open · Closed tabs with counts, `+ New Trade`, ticker search; view (cards/list/group), calendar, opening year/month and strategy filters live under one collapsible *Filters & view*.
+
+**Analytics:** four analyses — *Strategy* (trades, net P&L, win rate, profit factor, avg win/loss, avg hold, avg collateral, ROC), *Ticker* (trades, net P&L, win rate, avg loss, avg collateral, ROC), *Monthly* (opening-month cohorts per year: opened / closed / open / realized / unrealized "not tracked" / premium / win rate, with a bar chart) and *Risk-adjusted* (profit factor, max drawdown, win/loss ratio, realized ROC, utilization, equity + drawdown). Entry / Exits / Setup stay as secondary tabs. The global period (or an Analytics-only override) drives all of them.
+
+**Removed from the UI, data untouched:**
+| Item | What remains |
+|---|---|
+| IBKR CSV import button | `showIBKRImport()`; trades it created stay |
+| Black Swan simulator | markup hidden in DOM; no stored data |
+| Planned Trades section | markup hidden; `planned_v1`, sync, backup, migrations and trade links unchanged |
+| Family "Records" block | hidden; computed on the fly, nothing stored |
+| Duplicate "classic statistics" (win/loss donut, strategy chart, win-rate trend, premium trend, equity curve, heatmap) | hidden in DOM |
+
+**Verification (`tests/run.sh`):** app suites 179 · financial golden 0 diffs (94 trades) · cohort 20 · modules/backup round-trip 27 · responsive (9 screens × 4 widths × 2 themes, no horizontal overflow, no small touch targets) · performance (2,000 trades: dashboard 33 ms, analytics 124 ms) · X image golden 0 diffs · theme + contrast 0 failures · offline 3.
