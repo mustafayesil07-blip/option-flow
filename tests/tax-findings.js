@@ -1,5 +1,4 @@
-// Vergi bulgusu: iki vergi yilina yayilan kismi kapanis. Mevcut davranisi GOSTERIR (hata teshisi icin); vergi yontemi degistirilmedi.
-// Beklenen (dogru) toplam: 1000 TL; mevcut: A (acik, kismi) iki yilda da 1000, B (kapali) yalniz 2026'da 1000.
+// Vergi: iki vergi yilina yayilan kismi kapanis — her kapanis KENDI yilina yazilir; toplam gercek matrahi (1000 TL) verir.
 const { chromium } = require('playwright');
 (async()=>{
   const b = await chromium.launch({ executablePath:process.env.CHROME || undefined });
@@ -17,10 +16,10 @@ const { chromium } = require('playwright');
     const B=mk('B',{ closed:'2026-01-10', closePremium:100, pnl:100, partialCloses:[{date:'2025-12-10',qty:1,closePremium:40,closeCommission:0},{date:'2026-01-10',qty:1,closePremium:60,closeCommission:0}] });
     const C=mk('C',{ q:1, premium:100, openPremium:100, closed:'2025-12-10', closePremium:40, pnl:60 });   // tek kapanis, 2025
     const out={};
-    [A,B,C].forEach(t=>{ out[t.id]={ tax:calcTaxForTrade(t), pnl:calcTradePnl(t) }; });
-    // Vergi ekraninin yil secimi (satir 16690-16702 mantigi)
-    const inYear=(t,y)=> (t.closed && t.pnl!=null && String(t.closed).substring(0,4)===y) || (!t.closed && t.partialCloses && t.partialCloses.length>0 && t.partialCloses.some(pc=>pc.date && String(pc.date).substring(0,4)===y));
-    out.years={ A:['2025','2026'].filter(y=>inYear(A,y)), B:['2025','2026'].filter(y=>inYear(B,y)), C:['2025','2026'].filter(y=>inYear(C,y)) };
+    const m=(t,y)=>calcTaxForTrade(t,y).matrah_try;
+    out.matrah={ A:[m(A,'2025'),m(A,'2026')], B:[m(B,'2025'),m(B,'2026')], C:[m(C,'2025'),m(C,'2026')] };
+    out.sum={ A:m(A,'2025')+m(A,'2026'), B:m(B,'2025')+m(B,'2026') };
     return out; });
-  console.log(JSON.stringify(r,null,1)); await b.close();
+  console.log(JSON.stringify(r)); const ok = JSON.stringify(r.matrah)===JSON.stringify({A:[600,400],B:[600,400],C:[600,600]}) && r.sum.A===1000 && r.sum.B===1000;
+  console.log(ok?'  ✓ her kapanis kendi vergi yilina yazilir (2025: 600, 2026: 400; toplam 1000 TL)':'  ✗ beklenmeyen: '+JSON.stringify(r)); await b.close(); process.exit(ok?0:1);
 })();
