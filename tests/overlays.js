@@ -20,7 +20,7 @@ const STEPS = [
   const ctx = await b.newContext({serviceWorkers:'block', viewport:{width:430,height:932}, colorScheme: theme==='dark'?'dark':'light'});
   await ctx.addInitScript(th=>{ const T=new Date('2026-06-15T12:00:00').getTime(); const D=Date; class FD extends D{ constructor(...a){ super(...(a.length?a:[T])); } static now(){ return T; } } window.Date=FD;
     try { localStorage.setItem('optflow_theme_pref', th); } catch(e){} }, theme);
-  await ctx.route('**/*', r=> r.request().url().startsWith('http://127.0.0.1') ? r.continue() : r.abort());
+  await ctx.route('**/*', r=>{ const u=r.request().url(); if(u.startsWith('http://127.0.0.1')) return r.continue(); if(/Chart\.js\/4\.4\.0\/chart\.umd\.min\.js/.test(u)) return r.fulfill({ status:200, contentType:'text/javascript', body:require('fs').readFileSync(require('path').join(require('path').dirname(require.resolve('chart.js', { paths:[__dirname, '/home/user/option-flow'] })), 'chart.umd.js')) }); return r.abort(); });
   const p = await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.dismiss());
   await p.goto('http://127.0.0.1:'+port+'/option-flow/index.html',{waitUntil:'domcontentloaded'}); await p.waitForTimeout(1200);
   await p.evaluate(()=>selectProfile('mustafa')); await p.waitForTimeout(800);
