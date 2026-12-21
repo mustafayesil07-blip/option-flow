@@ -33,6 +33,7 @@ async function snap(port){
   await b.close(); return { out, errs };
 }
 function diff(a,b,path,acc){
+  if(/\.fracYear$/.test(path)) return;   // yeni (yil bazli vergi) alani: eskide yok
   if(acc.length>40) return;
   if(typeof a!==typeof b || Array.isArray(a)!==Array.isArray(b) || (a===null)!==(b===null)){ acc.push(path+': '+JSON.stringify(a)+' -> '+JSON.stringify(b)); return; }
   if(a && typeof a==='object'){ const ks=new Set([...Object.keys(a),...Object.keys(b)]); ks.forEach(k=>diff(a[k],b[k],path+'.'+k,acc)); return; }

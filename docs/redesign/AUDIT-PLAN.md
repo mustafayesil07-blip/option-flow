@@ -52,11 +52,7 @@ PR on top of that; nothing is merged to `main` without review.
 3. **NLV card** adds stored `t.pnl` of closed trades only (ignores partial closes), while the Command Center uses `calcTradePnl` — the two can disagree.
 4. **Open LEAPS** are not part of `getAllTrades()` (closed LEAPS are).
 5. **Unrealized P&L is not available**: the app tracks underlying stock prices, not option marks. It will be shown as "not tracked", never estimated.
-6. **Tax: partial closes across two tax years — VERIFIED, not changed.** Reproduced with `tests/tax-findings.js` (fixed FX rate 10, one short put, 2 contracts, $200 premium, one contract closed in Dec 2025 for $40 and one in Jan 2026 for $60; true P&L $100 = 1,000 TL):
-   - **Still open (partial closes only):** the trade is listed in **both** 2025 and 2026, each time with the full matrah (1,000 TL), so 2,000 TL is declared instead of 1,000 TL.
-   - **Closed by the last partial:** the whole matrah (including the 2025 close) is attributed to **2026**; 2025 shows nothing.
-   - Cause: `calcTaxForTrade` always sums *all* partial closes against the *whole* opening premium, and the year selection only checks whether *any* partial falls in the year.
-   - Decision needed (tax methodology, so left untouched): allocate per partial close — each close realizes the proportional share of the opening premium at the opening FX rate, minus the close at its own FX rate, in the year of that close.
+6. **Tax: partial closes across two tax years — FIXED (decision: the sale/close date decides the tax year).** Before: a still-open trade with partial closes in two years was listed in both years with the full matrah (double count); a fully closed one was attributed entirely to the last year. Now `calcTaxForTrade(t, year)` counts only the closes dated in that year, with the opening premium/commission prorated by the contracts closed in that year, each close at its own FX rate. Example (FX 10, 2 contracts, $200 premium, one contract closed Dec 2025 for $40, one Jan 2026 for $60): 2025 = 600 TL, 2026 = 400 TL, total 1,000 TL. A position closed in 2025 can no longer appear in 2026. Trades without dated partial closes behave as before. Covered by `tests/tax-findings.js`.
 
 ---
 

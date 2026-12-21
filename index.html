@@ -1437,6 +1437,7 @@
   .of-sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
   .of-open-t tbody tr:hover { background: var(--card-hover); }
   .of-override { font-size: var(--font-size-sm); color: var(--warning-text); background: rgba(var(--fam-orange-rgb),0.08); border: 1px solid rgba(var(--fam-orange-rgb),0.22); border-radius: 12px; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .of-sec-click { cursor: pointer; } .of-sec-click:hover { background: var(--card-hover); }
   .of-attn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid rgba(var(--fam-red-rgb),0.25);
     background: rgba(var(--fam-red-rgb),0.06); color: var(--text-primary); font-size: var(--font-size-sm); cursor: pointer; text-align: left; }
   .of-attn .of-kpi-ico { color: var(--danger-text); }
@@ -3765,6 +3766,13 @@ function cohortRange(sel, asOf){
 // Kohort uyeligi: YALNIZCA acilis tarihi.
 function cohortTrades(trades, range){
   var f = range && range.from, to = range && range.to;
+  if(range && range.basis === 'closed'){          // satis (kapanis) tarihine gore: yalnizca kapanmis islemler
+    return (trades || []).filter(function(t){
+      if(!t || !t.closed || t.status === 'planned' || !calcIsClosedTrade(t)) return false;
+      var cd = String(t.closed).slice(0, 10);
+      return !!calcParseDate(cd) && !(f && cd < f) && !(to && cd > to);
+    });
+  }
   return (trades || []).filter(function(t){
     if(!t || !t.opened || t.status === 'planned') return false;
     var od = String(t.opened).slice(0, 10);
@@ -3827,7 +3835,7 @@ function cohortMetrics(trades, range, ctx){
   // Aylik kohortlar (acilis ayi), yil/ay ayri
   var byMonth = {};
   list.forEach(function(t){
-    var k = String(t.opened).slice(0, 7);
+    var k = String((range && range.basis === 'closed') ? t.closed : t.opened).slice(0, 7);
     var b = byMonth[k] || (byMonth[k] = { key:k, trades:[] });
     b.trades.push(t);
   });
@@ -4088,8 +4096,9 @@ function anNormalizeTrade(t, ctx){
 function anFilterRow(r, f){
   if(!f) return true;
   var n = function(v){ return v === null || v === undefined || v === '' ? null : calcNum(v); };
-  if(f.from && (!r.opened || r.opened < f.from)) return false;
-  if(f.to && (!r.opened || r.opened > f.to)) return false;
+  var _bd = f.basis === 'closed' ? (r.closed ? r.closedDate : null) : r.opened;   // tarih olcutu
+  if(f.from && (!_bd || String(_bd).slice(0, 10) < f.from)) return false;
+  if(f.to && (!_bd || String(_bd).slice(0, 10) > f.to)) return false;
   if(f.strategy && f.strategy !== 'all' && r.strategy !== f.strategy) return false;
   if(f.ticker && r.ticker !== String(f.ticker).trim().toUpperCase()) return false;
   if(f.direction && f.direction !== 'all' && r.direction !== f.direction) return false;
@@ -7449,6 +7458,7 @@ function anSetFilter(k, v){
 function anApplyGlobalPeriod(){
   if(anState.followGlobal === false || typeof ofPeriodRange !== 'function') return;
   var r = ofPeriodRange();
+  if(ofBasis === 'closed') anState.filters.basis = 'closed'; else delete anState.filters.basis;
   if(r.from) anState.filters.from = r.from; else delete anState.filters.from;
   if(r.to) anState.filters.to = r.to; else delete anState.filters.to;
 }
@@ -7513,7 +7523,7 @@ function anTabTickers(ds){
     + (list.length ? anTbl(['Ticker', 'Trades', 'Net P&amp;L', 'Win rate', 'Avg loss', 'Avg collateral', 'ROC'], body, list.length > 200 ? 'Showing the first 200 tickers.' : '') : '<div class="cc-empty">No matching trades.</div>'));
 }
 function anTabMonthly(ds){
-  var E = escHtml, byYM = anCohortGroup(ds.rows, function(r){ return r.entryYM; });
+  var E = escHtml, byYM = anCohortGroup(ds.rows, function(r){ return anState.filters.basis === 'closed' ? r.closeYM : r.entryYM; });
   var years = {}; byYM.forEach(function(g){ years[g.key.slice(0, 4)] = 1; });
   var ys = Object.keys(years).sort().reverse();
   if(!ys.length) return anSec('Monthly cohorts', '<div class="cc-empty">No trades opened in this period.</div>');
@@ -7536,7 +7546,7 @@ function anTabMonthly(ds){
       + '<td class="n privacy-val" style="color:' + anClr(st.totalPnl) + '">' + (st.totalPnl === null ? '—' : ccMoney(st.totalPnl, true)) + '</td><td class="n"><span class="of-na">not tracked</span></td>'
       + '<td class="n privacy-val">' + ccMoney(prem) + '</td><td class="n">' + (st.winRate === null ? '—' : ccPct(st.winRate, 0)) + '</td></tr>';
   }).join('');
-  return anSec('Monthly cohorts', chips + bars + anTbl(['Opening month', 'Opened', 'Closed', 'Open', 'Realized', 'Unrealized', 'Premium', 'Win rate'], body,
+  return anSec('Monthly cohorts', chips + bars + anTbl([anState.filters.basis === 'closed' ? 'Closing month' : 'Opening month', 'Opened', 'Closed', 'Open', 'Realized', 'Unrealized', 'Premium', 'Win rate'], body,
     'Each trade stays in the month it was opened, even if it closes later. Recent months can still hold open trades, so compare them with mature months carefully.'));
 }
 function anTabRisk(M, ds){
@@ -8631,7 +8641,15 @@ var ofPeriod = (function(){
   return { kind:'YTD' };
 })();
 var _ofPickYear = null;
-function ofPeriodRange(){ return cohortRange(ofPeriod); }
+// Esleme olcutu: 'opened' (varsayilan, giris kohortu) | 'closed' (satis/kapanis tarihine gore gerceklesen sonuc)
+var ofBasis = (function(){ try { return localStorage.getItem('optflow_basis_v1') === 'closed' ? 'closed' : 'opened'; } catch(e){ return 'opened'; } })();
+function ofSetBasis(b){
+  ofBasis = b === 'closed' ? 'closed' : 'opened';
+  try { localStorage.setItem('optflow_basis_v1', ofBasis); } catch(e){}
+  try { if(typeof anOnGlobalPeriod === 'function') anOnGlobalPeriod(); } catch(e){}
+  if(currentScreen === 'dashboard') renderDashboard(); else if(currentScreen === 'statistics') renderStats();
+}
+function ofPeriodRange(){ var r = cohortRange(ofPeriod); r.basis = ofBasis; if(ofBasis === 'closed') r.label += ' · by close date'; return r; }
 function ofSetPeriod(sel){
   ofPeriod = sel;
   try { localStorage.setItem(OF_PERIOD_KEY, JSON.stringify(sel)); } catch(e){}
@@ -8658,7 +8676,28 @@ function ofPeriodBar(){
     +   '<svg class="of-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
     +   '<span>' + escHtml(r.label) + '</span><svg class="of-chev-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>'
     + '<div class="of-seg" role="group" aria-label="Quick periods">' + quick + '</div>'
+    + '<div class="of-seg" role="group" aria-label="Date basis" title="Opened: trades opened in the period. Closed: results of trades sold/closed in the period.">'
+    +   '<button type="button" class="of-seg-b' + (ofBasis === 'opened' ? ' on' : '') + '" aria-pressed="' + (ofBasis === 'opened') + '" onclick="ofSetBasis(\'opened\')">Opened</button>'
+    +   '<button type="button" class="of-seg-b' + (ofBasis === 'closed' ? ' on' : '') + '" aria-pressed="' + (ofBasis === 'closed') + '" onclick="ofSetBasis(\'closed\')">Closed</button></div>'
     + '</div>';
+}
+function ofOpenRisk(){
+  var rows = getOpenTrades().map(function(t){
+    var m = calcMaxLoss(t), cov = calcIsCoveredTrade(t) || t.type === 'COLLAR CALL';
+    return { t:t, v:m.unlimited ? Infinity : m.value, basis:m.basis, covered:cov };
+  });
+  var sum = function(c){ return rows.filter(function(r){ return r.covered === c && r.v !== null && isFinite(r.v); }).reduce(function(s, r){ return s + r.v; }, 0); };
+  return { rows:rows, cash:calcRound2(sum(false)), covered:calcRound2(sum(true)) };
+}
+function ofShowOpenRisk(){
+  var R = ofOpenRisk(), E = escHtml;
+  var line = function(r){ var t = r.t; return '<tr><td class="tk">' + E(String(t.ticker || '').split(' ')[0]) + ' <span class="an-sub">' + E(typeLabel(t.type)) + ' ' + E(String(t.strike || '')) + ' · ' + (t.q || 1) + 'x · exp ' + E(String(t.expiry || '').slice(5)) + '</span><div class="an-sub">' + E(r.basis || '—') + '</div></td><td class="n">' + (r.v === null ? '—' : ccMoney(r.v)) + '</td></tr>'; };
+  var cash = R.rows.filter(function(r){ return !r.covered; }), cov = R.rows.filter(function(r){ return r.covered; });
+  var m = document.createElement('div'); m.className = 'of-more'; m.id = 'ofRiskSheet'; m.onclick = function(e){ if(e.target === m) m.remove(); };
+  m.innerHTML = '<div class="of-sheet of-psheet"><div class="of-sheet-grab"></div><div class="of-ps-h"><div><div class="of-ps-t">Open position risk</div><div class="of-ps-s">Worst-case loss per open position if the underlying goes to zero (puts / spreads: strike or width × 100 × contracts − credit). It is <b>not</b> expected loss.</div></div><button type="button" class="of-x" onclick="document.getElementById(\'ofRiskSheet\').remove()">&times;</button></div>'
+    + '<div class="of-ps-l">Cash-risk positions · ' + ccMoney(R.cash) + '</div><div class="of-tscroll"><table class="of-table of-compact"><tbody>' + (cash.map(line).join('') || '<tr><td>None</td><td></td></tr>') + '</tbody></table></div>'
+    + '<div class="of-ps-l">Covered positions (CC / PMCC / collar call) · ' + ccMoney(R.covered) + '</div><div class="cc-note">Risk is the stock / LEAPS you already hold (value proxied by strike or recorded basis), not extra cash.</div><div class="of-tscroll"><table class="of-table of-compact"><tbody>' + (cov.map(line).join('') || '<tr><td>None</td><td></td></tr>') + '</tbody></table></div></div>';
+  document.body.appendChild(m);
 }
 function ofClosePeriodPicker(){ var m = document.getElementById('ofPeriodSheet'); if(m) m.remove(); }
 function ofOpenPeriodPicker(){
@@ -8780,14 +8819,16 @@ function renderOfDashboard(){
   // ── Ikincil metrikler ──
   var sec = function(l, v, s, c){ return '<div class="of-sec-m"><div class="of-sec-l">' + l + '</div><div class="of-sec-v privacy-val" style="color:' + (c || 'var(--text-primary)') + '">' + v + '</div>' + (s ? '<div class="of-sec-s">' + s + '</div>' : '') + '</div>'; };
   var openAll = snap ? snap.openPnl.openPositions : getOpenTrades().length;
-  var riskAll = snap && snap.risk && snap.risk.maxLoss ? snap.risk.maxLoss.total : null;
+  // Acik pozisyon riski: nakit riski olan pozisyonlar ayri, kapsamli (CC/PMCC/collar call: hisse/LEAPS
+  // degeri) pozisyonlar ayri gosterilir; ayrinti icin tikla.
+  var _rk = ofOpenRisk(), riskAll = _rk.cash;
   h += '<section class="of-secs">'
     + sec('Win rate', winTxt, C.wins + 'W · ' + C.losses + 'L' + (C.breakevens ? ' · ' + C.breakevens + ' BE' : ''))
     + sec('Profit factor', C.profitFactor === null ? NA : C.profitFactor.toFixed(2), C.losses ? 'gross win ÷ gross loss' : 'no losing trades')
     + sec('Avg P&amp;L / trade', C.avgPnl === null ? NA : M(C.avgPnl, true), 'closed trades', clr(C.avgPnl))
     + sec('Avg holding', _dashFmtDays(C.avgHold), 'closed trades')
     + sec('Open trades', String(C.openCount), 'in cohort · ' + openAll + ' open overall')
-    + sec('Open position risk', riskAll === null || riskAll === undefined || !isFinite(riskAll) ? NA : M(riskAll), 'max loss, all open', riskAll ? 'var(--danger-text)' : null)
+    + '<div class="of-sec-m of-sec-click" tabindex="0" role="button" onclick="ofShowOpenRisk()" onkeydown="if(event.key===\'Enter\')ofShowOpenRisk()"><div class="of-sec-l">Open position risk ›</div><div class="of-sec-v privacy-val" style="color:' + (riskAll ? 'var(--danger-text)' : 'var(--text-primary)') + '">' + M(riskAll) + '</div><div class="of-sec-s">worst case, cash-risk trades' + (_rk.covered ? ' · +' + M(_rk.covered) + ' covered' : '') + '</div></div>'
     + '</section>';
 
   // ── Kohort olgunlugu ──
@@ -16627,7 +16668,10 @@ function fmtExpiry(dateStr){
   return months[d.getMonth()] + ' ' + d.getDate() + " '" + String(d.getFullYear()).slice(2);
 }
 
-function calcTaxForTrade(t){
+// yil verilirse YALNIZCA o yilda kapanan (satilan) kisimlar hesaplanir: her kismi
+// kapanis kendi yilina yazilir; acilis primi/komisyonu kapanan adet payi kadar
+// o yila dusulur. Yil verilmezse eski davranis (tum kapanislar).
+function calcTaxForTrade(t, yil){
   var td = taxData[t.id] || {};
   var komAcilis  = parseFloat(t.openCommission)  || parseFloat(td.komAcilis)  || 0;
   var openPrem   = parseFloat(t.openPremium)  || Math.abs(parseFloat(t.premium) || 0);
@@ -16641,6 +16685,7 @@ function calcTaxForTrade(t){
   var totalClosePrem  = 0;
   var hasAllKur = acilis_kur > 0;  // getKur fallback değer döndürüyorsa eksik sayma
 
+  var fracYear = 1;
   if(partialCloses.length > 0){
     // partialCloses her biri için kendi kapanış kuruyla matrah hesapla
     // Açılış primini ve komisyonunu toplam olarak al (bölme/çarpma yok)
@@ -16655,7 +16700,16 @@ function calcTaxForTrade(t){
     // Açılış katkısı tek seferlik, kapanışlar her biri kendi kuruyla.
 
     var sumCloseMatrah = 0; // Σ kapanış tarafı (kur bazlı)
-    partialCloses.forEach(function(pc){
+    var _yilPcs = partialCloses;
+    if(yil && partialCloses.some(function(pc){ return pc.date; })){   // tarihsiz eski kayitlar: eski davranis
+      _yilPcs = partialCloses.filter(function(pc){ return pc.date && String(pc.date).substring(0,4) === String(yil); });
+      var _allQ = partialCloses.reduce(function(sx, pc){ return sx + (parseFloat(pc.qty) || 0); }, 0);
+      var _den = t.closed ? (_allQ || totalQ) : totalQ;                 // kapali islemde tum adet dagitilir
+      var _yQ = _yilPcs.reduce(function(sx, pc){ return sx + (parseFloat(pc.qty) || 0); }, 0);
+      fracYear = _den > 0 ? Math.min(1, _yQ / _den) : (_yilPcs.length / partialCloses.length);
+      komAcilis = komAcilis * fracYear; openPrem = openPrem * fracYear;
+    }
+    _yilPcs.forEach(function(pc){
       var pcKapanis = parseFloat(pc.closeCommission) || 0;
       var pcKur = getKur(pc.date) || 0;  // her zaman güncel kurlarData'dan al
       if(!pcKur) hasAllKur = false;
@@ -16706,7 +16760,8 @@ function calcTaxForTrade(t){
     openPrem: openPrem,
     closePrem: totalClosePrem,
     hasKur: hasAllKur && acilis_kur > 0,
-    isPartialOnly: partialCloses.length > 0 && !t.closed
+    isPartialOnly: partialCloses.length > 0 && !t.closed,
+    fracYear: fracYear
   };
 }
 
@@ -16764,11 +16819,11 @@ function getCrossProfileClosedTrades(filterOwner, vergiYil) {
           var tc = {}; Object.keys(t).forEach(function(k){ tc[k]=t[k]; }); tc.month = month;
           var tSub = tc.subOwner || 'Eda';
           if (filterOwner !== 'Total' && tSub !== filterOwner) return;
-          if (tc.closed && tc.pnl != null && String(tc.closed).substring(0,4) === vergiYil) {
-            result.push(tc);
-          } else if (!tc.closed && tc.partialCloses && tc.partialCloses.length > 0) {
+          if (tc.partialCloses && tc.partialCloses.some(function(pc){ return pc.date; })) {
             var hasM = tc.partialCloses.some(function(pc){ return pc.date && String(pc.date).substring(0,4) === vergiYil; });
             if (hasM) result.push(tc);
+          } else if (tc.closed && tc.pnl != null && String(tc.closed).substring(0,4) === vergiYil) {
+            result.push(tc);
           }
         });
       });
@@ -16837,11 +16892,11 @@ function _renderVergiInner(){
   var allT = getAllTrades();
   var allOwnClosed = [];
   allT.forEach(function(t){
-    if(t.closed && t.pnl != null && String(t.closed).substring(0,4) === vergiYil){
+    if(!(t.partialCloses && t.partialCloses.some(function(pc){ return pc.date; })) && t.closed && t.pnl != null && String(t.closed).substring(0,4) === vergiYil){
       allOwnClosed.push(t);
       return;
     }
-    if(!t.closed && t.partialCloses && t.partialCloses.length > 0){
+    if(t.partialCloses && t.partialCloses.some(function(pc){ return pc.date; })){
       var hasMatch = t.partialCloses.some(function(pc){
         return pc.date && String(pc.date).substring(0,4) === vergiYil;
       });
@@ -16866,11 +16921,11 @@ function _renderVergiInner(){
   var totalMatrah = 0, totalUSD = 0, missingKur = 0;
   var rows = [];
   closedRows.forEach(function(t){
-    var res = calcTaxForTrade(t);
+    var res = calcTaxForTrade(t, vergiYil);
     var _hasManual = vergiManualOverride[String(t.id)] !== undefined;
     if(_hasManual){
       totalMatrah += vergiManualOverride[String(t.id)];
-      totalUSD += (t.pnl||0);
+      totalUSD += (t.pnl||0) * (res.fracYear == null ? 1 : res.fracYear);
     } else if(!res.hasKur){
       missingKur++;
     } else {
@@ -16878,7 +16933,7 @@ function _renderVergiInner(){
       var _yIdx = calcYufeIndexing(t);
       var _effectiveMatrah = _yIdx.eligible ? applyYufeMatrah(res, t, _yIdx) : res.matrah_try;
       totalMatrah += _effectiveMatrah;
-      totalUSD += (t.pnl||0);
+      totalUSD += (t.pnl||0) * (res.fracYear == null ? 1 : res.fracYear);
     }
     rows.push({t:t, res:res});
   });
@@ -16928,7 +16983,7 @@ function _renderVergiInner(){
         var own = allOwnClosed.filter(function(t){ return (t.subOwner||'Eda') === name; });
         var cross = getCrossProfileClosedTrades(name, vergiYil);
         var optM = 0;
-        own.concat(cross).forEach(function(t){ var r=calcTaxForTrade(t); if(vergiManualOverride[String(t.id)]!==undefined) optM+=vergiManualOverride[String(t.id)]; else if(r.hasKur) optM += r.matrah_try; });
+        own.concat(cross).forEach(function(t){ var r=calcTaxForTrade(t, vergiYil); if(vergiManualOverride[String(t.id)]!==undefined) optM+=vergiManualOverride[String(t.id)]; else if(r.hasKur) optM += r.matrah_try; });
         var hisseM = getHissePnl(vergiYil, name);
         _personData[name] = {opt: optM, hisse: hisseM, total: optM + hisseM};
       });
@@ -17116,7 +17171,7 @@ function _renderVergiInner(){
       // Compute indexing summary for all own closed trades
       var _idxSum = { eligible:0, ineligible:0, noData:0, origTotal:0, idxTotal:0 };
       allOwnClosed.forEach(function(t){
-        var r = calcTaxForTrade(t);
+        var r = calcTaxForTrade(t, vergiYil);
         if(!r.hasKur){ _idxSum.noData++; return; }
         var yIdx = calcYufeIndexing(t);
         if(yIdx.eligible){
@@ -17157,7 +17212,7 @@ function _renderVergiInner(){
       _noDataNote.style.cssText = 'font-size:10px;color:var(--text-3);line-height:1.4;';
       var _missingKeys = [];
       allOwnClosed.forEach(function(t){
-        var r = calcTaxForTrade(t);
+        var r = calcTaxForTrade(t, vergiYil);
         if(!r.hasKur) return;
         var yIdx = calcYufeIndexing(t);
         if(!yIdx.eligible && (yIdx.openKey || yIdx.closeKey)){
