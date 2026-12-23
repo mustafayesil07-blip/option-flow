@@ -13096,23 +13096,8 @@ function buildXTweet(D){
     L.push('Credit collected: ' + _srMoney(D.totCredit));
   }
 
-  // Tickerlar — 280'i asmayacak kadarini al
-  var seen = {}, tickers = [];
-  D.rows.forEach(function(r){ if(r.ticker && !seen[r.ticker]){ seen[r.ticker] = 1; tickers.push('$' + r.ticker); } });
-  var tail = '\n\n#options #thetagang';
-  var base = L.join('\n');
-  var out = base;
-  if(tickers.length){
-    var line = '';
-    for(var i = 0; i < tickers.length; i++){
-      var cand = line ? (line + ' ' + tickers[i]) : tickers[i];
-      if((base + '\n\n' + cand + tail).length > 280) break;
-      line = cand;
-    }
-    if(line) out = base + '\n\n' + line;
-  }
-  if((out + tail).length <= 280) out += tail;
-  return out;
+  // Ticker sembolleri ve hashtag'ler tweet metnine EKLENMEZ (kullanici istegi).
+  return L.join('\n');
 }
 
 function _xrPreset(kind){
