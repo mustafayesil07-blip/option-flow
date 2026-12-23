@@ -7158,6 +7158,7 @@ function renderPositionDetail(){
     + (t._isLeap ? '' : '<button class="pd-btn" onclick="(function(){var r=_findTradeRecord(\'' + idq + '\');if(r)showAddTrade(Object.assign({},r,{month:\'' + mq + '\'}));})()">Düzenle</button>')
     + (isOpen && !t._isLeap ? '<button class="pd-btn" onclick="showRollTrade(_pdFind(\'' + idq + '\').t)">Roll</button>' : '')
     + (isOpen && t.type === 'IC' && !calcPartialCloses(t).length ? '<button class="pd-btn" onclick="showIcSideClose(_pdFind(\'' + idq + '\').t)">Tek tarafı kapat</button>' : '')
+    + '<button class="pd-btn" onclick="showTradeShareCard(_pdFind(\'' + idq + '\').t)">Share card</button>'
     + (t._isLeap ? '' : '<button class="pd-btn" onclick="showMoveTrade(_pdFind(\'' + idq + '\').t)">Profile taşı</button>')
     + (isOpen && t.type === 'CSP' ? '<button class="pd-btn" onclick="showAssignmentModal(_pdFind(\'' + idq + '\').t)">Assign</button>' : '')
     + (isOpen && (t.type === 'CC' || t.type === 'COLLAR CALL') ? '<button class="pd-btn" onclick="showCallAwayModal(\'' + idq + '\')">Call away</button>' : '')
@@ -13071,6 +13072,127 @@ function _xrCanvases(scale){
   return [mk('combined')];
 }
 
+
+// ═══════════════════════ TEK ISLEM PAYLASIM KARTI ═══════════════════════
+// Tek bir islemin (ozellikle hikayesi olan bir kazanc ya da kayip) paylasilabilir
+// gorseli. Gizlilik: teminat/portfoy dolar tutari YOK; yalnizca islem bazli
+// prim ve P&L ile yuzdeler. Ticker istege bagli gizlenir, marka yazisi yok.
+var _stcState = { trade:null, note:'', hideTicker:false };
+function _stcData(t){
+  var closed = calcIsClosedTrade(t), pnl = closed ? calcTradePnl(t) : null, prem = calcTradePremium(t) || 0;
+  var long = calcIsLongTrade(t), roc = closed ? calcROCInfo(t) : null;
+  var days = calcHoldingDays(t), dte = (!closed && t.expiry) ? calcDTE(t) : null;
+  return { closed:closed, pnl:pnl, prem:prem, long:long, rocVal:roc && roc.value !== null && roc.value !== undefined ? roc.value : null,
+           kept:(closed && !long && prem > 0 && pnl !== null) ? pnl / prem : null, days:days, dte:dte,
+           q:t.q || 1, strikes:fmtStrikes(t), strategy:typeLabelFull(t.type), ticker:String(t.ticker || '').split(' ')[0].toUpperCase() };
+}
+function _stcDraw(t, o, scale){
+  scale = scale || 2; o = o || {};
+  var D = _stcData(t), W = 600, PAD = 28;
+  var BG='#F5F5F7', SURF='#FFFFFF', TXT='#1D1D1F', MUT='#6E6E73', MUT2='#86868B', HAIR='rgba(60,60,67,0.12)', GT='#248A3D', RT='#D70015';
+  var FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif';
+  var F = function(px, w){ return (w || '400') + ' ' + px + 'px ' + FONT; };
+  var note = String(o.note || '').trim().slice(0, 140);
+  var pos = D.closed ? (D.pnl || 0) >= 0 : true, rgb = D.closed ? (pos ? '52,199,89' : '255,59,48') : '0,122,255', col = D.closed ? (pos ? GT : RT) : '#0066CC';
+  var draw = function(c, H){
+    var cx = W / 2;
+    var text = function(t2, x, y, font, color, align, sp){ c.font = font; c.fillStyle = color; c.textAlign = align || 'left'; if('letterSpacing' in c) c.letterSpacing = (sp || 0) + 'px'; c.fillText(t2, x, y); if('letterSpacing' in c) c.letterSpacing = '0px'; };
+    var wrap = function(t2, x, y, maxW, lh, font, color){
+      c.font = font; var words = t2.split(/\s+/), line = '', yy = y, lines = 0;
+      words.forEach(function(w){ var cand = line ? line + ' ' + w : w; if(c.measureText(cand).width > maxW && line){ text(line, x, yy, font, color, 'center'); yy += lh; line = w; lines++; } else line = cand; });
+      if(line){ text(line, x, yy, font, color, 'center'); lines++; } return lines;
+    };
+    var y = 40;
+    var kind = D.closed ? (D.long ? 'CLOSED POSITION' : 'CLOSED TRADE') : 'OPEN POSITION';
+    text(kind, cx, y, F(11, '700'), MUT2, 'center', 2.2); y += 46;
+    var title = (o.hideTicker ? '' : D.ticker + '  ') + D.strategy;
+    c.font = F(30, '700'); var ts = 30; while(ts > 18 && c.measureText(title).width > W - PAD * 2){ ts -= 1; c.font = F(ts, '700'); }
+    text(title, cx, y, F(ts, '700'), TXT, 'center', -0.6); y += 26;
+    text(D.strikes + (D.q > 1 ? '  ·  ' + D.q + ' contracts' : ''), cx, y, F(15, '500'), MUT, 'center'); y += 62;
+    var heroTop = y - 52;
+    if(D.closed && D.pnl !== null){
+      c.font = F(76, '800'); var hs = 76, ht = _srSigned(D.pnl); while(hs > 40 && c.measureText(ht).width > W - PAD * 2){ hs -= 2; c.font = F(hs, '800'); }
+      text(ht, cx, y + 8, F(hs, '800'), col, 'center', -2); y += 38;
+      text('REALIZED P&L', cx, y, F(11, '700'), MUT2, 'center', 2.4); y += 40;
+    } else {
+      text(D.dte === null ? 'OPEN' : D.dte + ' DTE', cx, y + 8, F(64, '800'), col, 'center', -1.5); y += 38;
+      text(D.dte === null ? 'NOT YET CLOSED' : 'UNTIL EXPIRY', cx, y, F(11, '700'), MUT2, 'center', 2.4); y += 40;
+    }
+    var heroBottom = y;
+    // metrik karti
+    var cells = D.closed
+      ? [ { v:D.days === null ? '—' : D.days + 'd', l:'HELD' }, { v:_srMoney(D.prem), l:D.long ? 'PAID' : 'CREDIT' },
+          D.kept !== null ? { v:Math.round(D.kept * 100) + '%', l:'OF CREDIT KEPT', c:D.kept >= 0 ? GT : RT } : { v:D.rocVal === null ? '—' : _srPctFine(D.rocVal), l:'RETURN', c:D.rocVal === null ? MUT2 : (D.rocVal >= 0 ? GT : RT) } ]
+      : [ { v:D.days === null ? '—' : D.days + 'd', l:'OPEN FOR' }, { v:_srMoney(D.prem), l:D.long ? 'PAID' : 'CREDIT' }, { v:String(t.expiry || '').slice(0, 10) ? _mtdShortDate(String(t.expiry).slice(0, 10)) : '—', l:'EXPIRY' } ];
+    var cardTop = y, cw = W - PAD * 2, cwi = cw / cells.length;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.07)'; c.shadowBlur = 24; c.shadowOffsetY = 8; _srRoundRect(c, PAD, cardTop, cw, 88, 20); c.fillStyle = SURF; c.fill(); c.restore();
+    cells.forEach(function(m, i){
+      var mx = PAD + cwi * i + cwi / 2;
+      text(m.v, mx, cardTop + 40, F(24, '700'), m.c || TXT, 'center', -0.4);
+      text(m.l, mx, cardTop + 62, F(9.5, '700'), MUT2, 'center', 1.3);
+      if(i){ c.strokeStyle = HAIR; c.lineWidth = 0.75; c.beginPath(); c.moveTo(PAD + cwi * i, cardTop + 20); c.lineTo(PAD + cwi * i, cardTop + 68); c.stroke(); }
+    });
+    y = cardTop + 88 + 34;
+    // zaman cizgisi
+    var o1 = D.closed || t.opened ? _mtdShortDate(String(t.opened || '').slice(0, 10)) : '—', c1 = D.closed ? _mtdShortDate(String(t.closed || '').slice(0, 10)) : 'now';
+    var lx = PAD + 40, rx = W - PAD - 40;
+    c.strokeStyle = 'rgba(' + rgb + ',0.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(lx, y); c.lineTo(rx, y); c.stroke();
+    [lx, rx].forEach(function(px, i){ c.beginPath(); c.arc(px, y, 6, 0, Math.PI * 2); c.fillStyle = i ? (D.closed ? col : SURF) : SURF; c.fill(); c.lineWidth = 2.5; c.strokeStyle = col; c.stroke(); });
+    text('OPENED', lx, y + 26, F(9.5, '700'), MUT2, 'left', 1.3); text(o1, lx, y + 44, F(14, '600'), TXT, 'left');
+    text(D.closed ? 'CLOSED' : 'TODAY', rx, y + 26, F(9.5, '700'), MUT2, 'right', 1.3); text(c1, rx, y + 44, F(14, '600'), TXT, 'right');
+    y += 70;
+    if(note){
+      y += 14; c.strokeStyle = HAIR; c.beginPath(); c.moveTo(PAD + 30, y); c.lineTo(W - PAD - 30, y); c.stroke(); y += 34;
+      var n = wrap('\u201C' + note + '\u201D', cx, y, W - PAD * 2 - 60, 26, F(18, '500'), TXT); y += n * 26 + 6;
+    }
+    y += 26;
+    text('Personal trading journal \u00B7 Not financial advice', cx, y, F(10.5, '600'), MUT2, 'center'); y += 34;
+    return { y:y, heroTop:heroTop, heroBottom:heroBottom };
+  };
+  var probe = document.createElement('canvas'); probe.width = W; probe.height = 10;
+  var H = Math.ceil(draw(probe.getContext('2d'), 10).y);
+  var cv = document.createElement('canvas'); cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+  var c = cv.getContext('2d'); c.scale(scale, scale);
+  // arka plan + isilti en arkaya
+  var info = draw(c, H);
+  c.save(); c.globalCompositeOperation = 'destination-over';
+  var mid = (info.heroTop + info.heroBottom) / 2;
+  var g = c.createRadialGradient(W / 2, mid, 0, W / 2, mid, 300); g.addColorStop(0, 'rgba(' + rgb + ',' + (D.closed ? 0.30 : 0.14) + ')'); g.addColorStop(0.5, 'rgba(' + rgb + ',0.10)'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = BG; c.fillRect(0, 0, W, H); c.restore();
+  return cv;
+}
+function _stcFileName(){ var t = _stcState.trade; return 'trade-' + (_stcState.hideTicker ? 'card' : String(t.ticker || 'trade').split(' ')[0].toLowerCase()) + '-' + String(t.closed || t.opened || '').slice(0, 10) + '.png'; }
+function _stcRefresh(){
+  var box = document.getElementById('stc_prev'); if(!box || !_stcState.trade) return;
+  var nt = document.getElementById('stc_note'), hk = document.getElementById('stc_hide');
+  _stcState.note = nt ? nt.value : ''; _stcState.hideTicker = !!(hk && hk.checked);
+  var cv = _stcDraw(_stcState.trade, _stcState, 2); cv.style.cssText = 'width:100%;display:block;border-radius:14px;';
+  box.innerHTML = ''; box.appendChild(cv);
+  var cnt = document.getElementById('stc_cnt'); if(cnt) cnt.textContent = Math.min(140, (_stcState.note || '').length) + ' / 140';
+}
+function _stcDownload(){ var cv = _stcDraw(_stcState.trade, _stcState, 3), a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = _stcFileName(); document.body.appendChild(a); a.click(); a.remove(); }
+function _stcShare(){
+  var cv = _stcDraw(_stcState.trade, _stcState, 3);
+  cv.toBlob(function(blob){ if(!blob) return; var file = new File([blob], _stcFileName(), { type:'image/png' });
+    if(navigator.canShare && navigator.canShare({ files:[file] })) navigator.share({ files:[file], text:_stcState.note || '' }).catch(function(){});
+    else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = _stcFileName(); document.body.appendChild(a); a.click(); a.remove(); } }, 'image/png');
+}
+function showTradeShareCard(trade){
+  if(!trade) return;
+  _stcState = { trade:trade, note:'', hideTicker:false };
+  var old = document.getElementById('stc-modal'); if(old) old.remove();
+  var ov = document.createElement('div'); ov.id = 'stc-modal'; ov.className = 'of-more';
+  ov.addEventListener('click', function(e){ if(e.target === ov) ov.remove(); });
+  var pill = 'padding:13px;border-radius:11px;border:1px solid var(--border-subtle);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;';
+  ov.innerHTML = '<div class="of-sheet of-psheet" style="max-width:520px">'
+    + '<div class="of-sheet-grab"></div><div class="of-ps-h"><div><div class="of-ps-t">Trade card</div><div class="of-ps-s">One trade, one image. No collateral or account figures are shown.</div></div><button type="button" class="of-x" onclick="document.getElementById(\'stc-modal\').remove()">&times;</button></div>'
+    + '<div id="stc_prev" style="margin:10px 0 12px;background:var(--bg);border:1px solid var(--border-subtle);border-radius:14px;overflow:hidden"></div>'
+    + '<div class="of-ps-l">Your note (optional)</div><textarea id="stc_note" rows="2" maxlength="140" placeholder="Why you took it, what happened, what you learned" oninput="_stcRefresh()" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--border-default);background:var(--surface);color:var(--text-primary);font-family:inherit;font-size:14px;resize:vertical"></textarea>'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px"><label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-secondary);cursor:pointer"><input type="checkbox" id="stc_hide" onchange="_stcRefresh()"> Hide ticker</label><span id="stc_cnt" style="font-size:11px;color:var(--text-tertiary)">0 / 140</span></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" style="' + pill + 'background:var(--accent);color:var(--on-accent)" onclick="_stcDownload()">Download PNG</button><button type="button" style="' + pill + 'background:var(--surface-secondary);color:var(--text-primary)" onclick="_stcShare()">Share</button></div></div>';
+  document.body.appendChild(ov); _stcRefresh();
+}
+
 // 280 karakteri gecmeyen tweet metni
 function buildXTweet(D){
   D = D || _xrData();
@@ -17907,6 +18029,10 @@ function openTradeDetail(tradeId, month){
 
   // Edit button — always visible (both open and closed)
   var editSec=document.createElement('div');
+  var shBtn=document.createElement('button');
+  shBtn.style.cssText='width:100%;background:var(--accent-soft);border:1px solid var(--border-subtle);border-radius:12px;padding:10px;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-bottom:8px;';
+  shBtn.textContent='Share trade card'; shBtn.onclick=function(){ showTradeShareCard(trade); };
+  editSec.appendChild(shBtn);
   if(!trade._isLeap){
     var mvBtn=document.createElement('button');
     mvBtn.style.cssText='width:100%;background:var(--surface-secondary);border:1px solid var(--border-subtle);border-radius:12px;padding:10px;color:var(--text-primary);font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px;';
