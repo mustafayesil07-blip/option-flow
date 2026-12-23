@@ -12744,12 +12744,24 @@ function _xrPaintCard(c, D, W, o){
   // ── Performans seridi ──
   var mTop = yy;
   var rocTxt = (D.rocValue !== null && D.closedCount) ? _srPctFine(D.rocValue) : 'N/A';
+  // Portfolio return one cikar (guclu renkli blok); prim ikincil satira iner.
+  // Portfoy bilgisi kapaliysa eski 4 sutunlu serit korunur.
+  var featured = !!(CAP && CAP.rop !== null);
+  if(featured){
+    var fp = CAP.rop >= 0, fg = fp ? '52,199,89' : '255,59,48';
+    c.save(); _srRoundRect(c, CX - 4, yy + 8, CWI + 8, 84, 16);
+    var fgr = c.createLinearGradient(CX, 0, CR, 0); fgr.addColorStop(0, 'rgba(' + fg + ',0.16)'); fgr.addColorStop(0.5, 'rgba(' + fg + ',0.07)'); fgr.addColorStop(1, 'rgba(' + fg + ',0.16)');
+    c.fillStyle = fgr; c.fill(); c.strokeStyle = 'rgba(' + fg + ',0.30)'; c.lineWidth = 1; c.stroke(); c.restore();
+    text('PORTFOLIO RETURN', W / 2, yy + 30, F(10.5, '700'), fp ? GTXT : RTXT, 'center', 2.2);
+    text(_srPctFine(CAP.rop), W / 2, yy + 72, F(38, '800'), fp ? GTXT : RTXT, 'center', -1);
+    yy += 100;
+  }
   var metrics = [
     { v:D.closedCount ? D.winRate + '%' : '—', l:'WIN RATE', s:D.closedCount ? (D.wins + 'W · ' + D.losses + 'L') : 'no closed trades', col:TXT },
     { v:D.avgDays === null ? '—' : D.avgDays + 'd', l:'AVG HOLD', s:'per closed trade', col:TXT },
-    { v:_xrK(D.totCredit), l:'PREMIUM', s:'received, not profit', col:TXT },
+    featured ? null : { v:_xrK(D.totCredit), l:'PREMIUM', s:'received, not profit', col:TXT },
     { v:rocTxt, l:'COLLATERAL ROC', s:D.rocCovered ? (D.rocCovered + ' no cash coll.') : 'realized ÷ coll.', col:(D.rocValue === null || !D.closedCount) ? MUT2 : (D.rocValue >= 0 ? GTXT : RTXT) }
-  ];
+  ].filter(Boolean);
   var colW = cw / metrics.length;
   metrics.forEach(function(m, i){
     var cx = PAD + colW * i + colW / 2;
@@ -12763,10 +12775,9 @@ function _xrPaintCard(c, D, W, o){
     if(i > 0){ c.strokeStyle = HAIR; c.lineWidth = 0.75; c.beginPath(); c.moveTo(PAD + colW * i, yy + 20); c.lineTo(PAD + colW * i, yy + 74); c.stroke(); }
   });
   yy += 92;
-  if(CAP && CAP.rop !== null){
+  if(featured){
     hair(CX, CR, yy);
-    text('PORTFOLIO RETURN', W / 2 - 6, yy + 24, F(9.5, '700'), MUT2, 'right', 1.2);
-    text(_srPctFine(CAP.rop), W / 2 + 6, yy + 25, F(15, '700'), CAP.rop >= 0 ? GTXT : RTXT, 'left');
+    text('Premium collected ' + _xrK(D.totCredit) + '  ·  gross opening credit, not profit', W / 2, yy + 25, F(11, '500'), MUT, 'center');
     yy += 40;
   }
   card(PAD, mTop, cw, yy - mTop, SURF);
