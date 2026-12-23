@@ -13086,6 +13086,17 @@ function _stcData(t){
            kept:(closed && !long && prem > 0 && pnl !== null) ? pnl / prem : null, days:days, dte:dte,
            q:t.q || 1, strikes:fmtStrikes(t), strategy:typeLabelFull(t.type), ticker:String(t.ticker || '').split(' ')[0].toUpperCase() };
 }
+// Strike metnini (fmtStrikes) yone gore bacaklara cevirir: [{a:'SELL'|'BUY', k:'165', r:'P'|'C'}]
+// Kredi spread'inde ilk strike satilan, debit spread'de ilk strike alinan bacaktir.
+function _stcLegs(t){
+  var txt = fmtStrikes(t), debit = calcIsDebitVertical(t), long = calcIsLongTrade(t), legs = [];
+  String(txt).split('·').forEach(function(g){
+    var m = /^\s*\$?([\d.,/\s]+?)\s*([PC])?\s*$/i.exec(g); if(!m) return;
+    var nums = m[1].split('/').map(function(x){ return x.trim(); }).filter(Boolean), r = (m[2] || '').toUpperCase();
+    nums.forEach(function(k, i){ var buy = long ? true : (i === 0 ? false : true); if(debit && nums.length > 1) buy = (i === 0); legs.push({ a:buy ? 'BUY' : 'SELL', k:k, r:r }); });
+  });
+  return legs;
+}
 function _stcDraw(t, o, scale){
   scale = scale || 2; o = o || {};
   var D = _stcData(t), W = 600, PAD = 28;
@@ -13108,7 +13119,28 @@ function _stcDraw(t, o, scale){
     var title = (o.hideTicker ? '' : D.ticker + '  ') + D.strategy;
     c.font = F(30, '700'); var ts = 30; while(ts > 18 && c.measureText(title).width > W - PAD * 2){ ts -= 1; c.font = F(ts, '700'); }
     text(title, cx, y, F(ts, '700'), TXT, 'center', -0.6); y += 26;
-    text(D.strikes + (D.q > 1 ? '  ·  ' + D.q + ' contracts' : ''), cx, y, F(15, '500'), MUT, 'center'); y += 62;
+    // Strike'lar: her bacak yonuyle birlikte buyuk rozet (SELL kirmizi-ton, BUY mavi-ton)
+    var legs = _stcLegs(t);
+    if(legs.length){
+      y += 34; var rowH = 48, chipH = 38, gap = 10, rows = [], cur = [], curW = 0;
+      c.font = F(19, '700');
+      legs.forEach(function(l){ var lab = l.a + '  ' + l.k + l.r; var w = c.measureText(lab).width + 34; if(cur.length && curW + gap + w > W - PAD * 2){ rows.push(cur); cur = []; curW = 0; } cur.push({ l:l, lab:lab, w:w }); curW += (cur.length > 1 ? gap : 0) + w; });
+      rows.push(cur);
+      rows.forEach(function(row){
+        var tw = row.reduce(function(sx, ch, i){ return sx + ch.w + (i ? gap : 0); }, 0), x = cx - tw / 2;
+        row.forEach(function(ch){
+          var sell = ch.l.a === 'SELL';
+          _srRoundRect(c, x, y - 26, ch.w, chipH, 12); c.fillStyle = sell ? 'rgba(255,149,0,0.14)' : 'rgba(0,122,255,0.12)'; c.fill();
+          c.lineWidth = 1; c.strokeStyle = sell ? 'rgba(255,149,0,0.40)' : 'rgba(0,122,255,0.35)'; c.stroke();
+          text(ch.lab, x + ch.w / 2, y, F(19, '700'), sell ? '#B25000' : '#0066CC', 'center', 0.2);
+          x += ch.w + gap;
+        });
+        y += rowH;
+      });
+      y += 12;
+    }
+    var exp = String(t.expiry || '').slice(0, 10);
+    text(D.q + (D.q === 1 ? ' contract' : ' contracts') + (exp ? '  ·  expires ' + _mtdShortDate(exp) + ' ' + exp.slice(0, 4) : ''), cx, y, F(13.5, '500'), MUT, 'center'); y += 78;
     var heroTop = y - 52;
     if(D.closed && D.pnl !== null){
       c.font = F(76, '800'); var hs = 76, ht = _srSigned(D.pnl); while(hs > 40 && c.measureText(ht).width > W - PAD * 2){ hs -= 2; c.font = F(hs, '800'); }
