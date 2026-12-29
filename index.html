@@ -8828,7 +8828,7 @@ function renderOfDashboard(){
     + sec('Profit factor', C.profitFactor === null ? NA : C.profitFactor.toFixed(2), C.losses ? 'gross win ÷ gross loss' : 'no losing trades')
     + sec('Avg P&amp;L / trade', C.avgPnl === null ? NA : M(C.avgPnl, true), 'closed trades', clr(C.avgPnl))
     + sec('Avg holding', _dashFmtDays(C.avgHold), 'closed trades')
-    + sec('Open trades', String(C.openCount), 'in cohort · ' + openAll + ' open overall')
+    + sec('Open premium', M((snap && snap.openPremium) ? snap.openPremium.value : 0), ((snap && snap.openPremium) ? snap.openPremium.positions : 0) + ' open short · not yet earned')
     + '<div class="of-sec-m of-sec-click" tabindex="0" role="button" onclick="ofShowOpenRisk()" onkeydown="if(event.key===\'Enter\')ofShowOpenRisk()"><div class="of-sec-l">Open position risk ›</div><div class="of-sec-v privacy-val" style="color:' + (riskAll ? 'var(--danger-text)' : 'var(--text-primary)') + '">' + M(riskAll) + '</div><div class="of-sec-s">worst case, cash-risk trades' + (_rk.covered ? ' · +' + M(_rk.covered) + ' covered' : '') + '</div></div>'
     + '</section>';
 
