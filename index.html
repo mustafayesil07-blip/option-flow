@@ -2286,6 +2286,9 @@ var CALC_TYPE_DEFS = [
   { code:'BCS',         dir:'short', opt:'call',  structure:'vertical', label:'CCS',   name:'Call Credit Spread (Bear Call)' },
   { code:'CDS',         dir:'long',  opt:'call',  structure:'vertical', label:'CDS',   name:'Call Debit Spread (Bull Call)' },
   { code:'IC',          dir:'short', opt:'mixed', structure:'ic',       label:'IC',    name:'Iron Condor' },
+  // Butterfly (borc): alinan alt kanat, 2x satilan govde, alinan ust kanat. Strike'lar kucukten buyuge: alt/govde/ust.
+  { code:'PBF',         dir:'long',  opt:'put',   structure:'fly',      label:'PBF',   name:'Put Butterfly' },
+  { code:'CBF',         dir:'long',  opt:'call',  structure:'fly',      label:'CBF',   name:'Call Butterfly' },
   { code:'COLLAR PUT',  dir:'short', opt:'put',   structure:'collar',   label:'COLLAR PUT',  name:'Collar · Put' },
   { code:'COLLAR CALL', dir:'short', opt:'call',  structure:'collar', covered:true, label:'COLLAR CALL', name:'Collar · Call' },
   // HEDGE yeni islemde secilemez; gecmis kayitlar icin tanim duruyor.
@@ -2295,7 +2298,7 @@ var CALC_TYPE_DEFS = [
   { code:'LEAPS',       dir:'long',  opt:'call',  structure:'single',   label:'LEAPS', name:'LEAPS' }
 ];
 // Eski girislerde kullanilan esanlamlilar -> kayitli kod
-var CALC_TYPE_ALIASES = { 'CCS':'BCS', 'BEAR CALL':'BCS', 'BULL PUT':'PCS', 'BULL CALL':'CDS', 'CALL DEBIT SPREAD':'CDS' };
+var CALC_TYPE_ALIASES = { 'CCS':'BCS', 'BEAR CALL':'BCS', 'BULL PUT':'PCS', 'BULL CALL':'CDS', 'CALL DEBIT SPREAD':'CDS', 'PUT BUTTERFLY':'PBF', 'CALL BUTTERFLY':'CBF', 'PUT FLY':'PBF', 'CALL FLY':'CBF' };
 
 var TRADE_STATUSES = ['planned', 'open', 'partially_closed', 'closed', 'assigned', 'expired'];
 var CLOSED_STATUSES = ['closed', 'assigned', 'expired'];
@@ -2417,6 +2420,19 @@ function calcLegs(t){
   if(!t) return out;
   var d = calcTypeDef(t.type);
   var opt = d ? d.opt : null, structure = d ? d.structure : 'single';
+  if(structure === 'fly'){
+    // Butterfly: 3 strike (alt/govde/ust), kucukten buyuge. Kanat genisligi = kucuk olan.
+    var arrF = (t.strikes && (opt === 'put' ? t.strikes.p : t.strikes.c)) || null;
+    var srcF = arrF ? 'strikes' : 'strike';
+    var rawF = arrF ? arrF : String(t.strike == null ? '' : t.strike).split('/');
+    var nf = rawF.map(function(x){ return calcNum(String(x).replace(/[PC\s]/gi, '')); }).filter(function(x){ return x !== null && x > 0; }).sort(function(a, b){ return a - b; });
+    if(nf.length >= 3){
+      var lo = nf[0], mid = nf[1], hi = nf[nf.length - 1];
+      out.fly = { lo:lo, mid:mid, hi:hi, wingLow:mid - lo, wingHigh:hi - mid, width:Math.min(mid - lo, hi - mid), symmetric:Math.abs((mid - lo) - (hi - mid)) < 1e-9 };
+    }
+    out.source = srcF;
+    return out;
+  }
 
   // Borc dikey spread'de (CDS) dizinin ILK elemani ALINAN (long) bacaktir;
   // kredi spread'lerinde ilk eleman satilan (short) bacak. (_posLegStrikes
@@ -2465,6 +2481,7 @@ function calcLegs(t){
 function calcPrimaryStrike(t){
   var L = calcLegs(t);
   var d = calcTypeDef(t && t.type);
+  if(d && d.structure === 'fly') return L.fly ? L.fly.mid : null;
   if(d && d.dir === 'long' && d.structure === 'vertical') return d.opt === 'call' ? L.call.long : L.put.long;
   if(d && d.opt === 'call') return L.call.short;
   return L.put.short !== null ? L.put.short : L.call.short;
@@ -2694,6 +2711,11 @@ function calcBreakeven(t){
     if(L.put.short === null || L.call.short === null) return null;
     return [r(L.put.short - pps), r(L.call.short + pps)];
   }
+  if(d.structure === 'fly'){
+    // Butterfly: alt kanat + borc ve ust kanat - borc (iki basabas)
+    if(!L.fly) return null;
+    return [r(L.fly.lo + pps), r(L.fly.hi - pps)];
+  }
   if(d.dir === 'long' && d.structure === 'vertical'){
     // Borc spread: ALINAN bacak + odenen borc (call) / - (put)
     var kl = d.opt === 'call' ? L.call.long : L.put.long; if(kl === null) return null;
@@ -2712,8 +2734,13 @@ function calcBreakeven(t){
 // kazanc; kredi spread'inde +prim, borc spread'inde -odenen. Komisyon haric.
 function calcPayoffAtExpiry(t, S){
   var d = calcTypeDef(t && t.type);
-  if(!d || (d.structure !== 'vertical' && d.structure !== 'ic')) return null;
+  if(!d || (d.structure !== 'vertical' && d.structure !== 'ic' && d.structure !== 'fly')) return null;
   var L = calcLegs(t), q = calcQty(t) || 1, P = calcTradePremium(t);
+  if(d.structure === 'fly'){
+    if(!L.fly) return null;
+    var ivf = function(k){ return d.opt === 'call' ? Math.max(0, S - k) : Math.max(0, k - S); };
+    return calcRound2((ivf(L.fly.lo) - 2 * ivf(L.fly.mid) + ivf(L.fly.hi)) * 100 * q - P);   // borc butterfly
+  }
   var iv = function(k, ot){ if(k === null || k === undefined) return 0; return ot === 'call' ? Math.max(0, S - k) : Math.max(0, k - S); };
   var v = -iv(L.put.short, 'put') + iv(L.put.long, 'put') - iv(L.call.short, 'call') + iv(L.call.long, 'call');
   return calcRound2(v * 100 * q + (d.dir === 'long' ? -P : P));
@@ -3387,6 +3414,13 @@ function calcMaxProfit(t){
   if(!t) return res;
   var d = calcTypeDef(t.type), P = calcTradePremium(t), ok = calcNum(t.openCommission) || 0;
   if(calcIsLongTrade(t)){
+    if(d && d.structure === 'fly'){
+      // Butterfly: en yuksek kar govde strike'inda: dar kanat genisligi x 100 x adet - odenen borc
+      var LF = calcLegs(t), qf = calcQty(t);
+      if(LF.fly && qf){ res.value = calcRound2(LF.fly.width * 100 * qf - P - ok); res.basis = (LF.fly.symmetric ? 'kanat genisligi' : 'dar kanat genisligi') + ' x 100 x adet - odenen borc'; }
+      else res.basis = 'butterfly strike\'lari bilinmiyor';
+      return res;
+    }
     if(d && d.structure === 'vertical'){
       // Borc spread: kar genislikle sinirli — genislik x 100 x adet - odenen borc
       var LV = calcLegs(t), wv = d.opt === 'call' ? LV.width.call : LV.width.put, qv = calcQty(t);
@@ -3488,7 +3522,7 @@ function calcActionAlerts(trades, ctx){
       var mp = calcMaxProfit(t);
       if(mp.value > 0 && isFinite(mp.value)){
         var r = known / mp.value;
-        var isSpread = ['vertical', 'ic'].indexOf((calcTypeDef(t.type) || {}).structure) >= 0;
+        var isSpread = ['vertical', 'ic', 'fly'].indexOf((calcTypeDef(t.type) || {}).structure) >= 0;
         var lbl = isSpread ? 'max kârın' : 'net kredinin';
         if(r >= 0.75) add('WARNING', 'HIGH_PROFIT', t, 'Gerçekleşen P&L ' + lbl + ' ' + pct(r, 0) + '\'i (kısmi kapanışlar)', pct(r, 0), 'View position', urg);
         else if(r >= 0.50) add('WATCH', 'PROFIT_TARGET', t, 'Gerçekleşen P&L ' + lbl + ' ' + pct(r, 0) + '\'i (kısmi kapanışlar)', pct(r, 0), 'View position', urg);
@@ -5406,7 +5440,8 @@ function runDataIntegrityCheckOn(data, opts){
     if(d && t.type !== 'LEAPS'){
       var L = calcLegs(t);
       var shortK = d.opt === 'call' ? L.call.short : L.put.short;
-      if(d.structure === 'ic' && (L.put.short === null || L.call.short === null)) add('MEDIUM', 'invalid-strike', t, 'IC icin put/call strike okunamadi: ' + t.strike);
+      if(d.structure === 'fly'){ if(!L.fly) add('MEDIUM', 'invalid-strike', t, 'Butterfly icin 3 strike (alt/govde/ust) gerekir: ' + t.strike); }
+      else if(d.structure === 'ic' && (L.put.short === null || L.call.short === null)) add('MEDIUM', 'invalid-strike', t, 'IC icin put/call strike okunamadi: ' + t.strike);
       else if(d.structure !== 'ic' && (shortK === null || !(shortK > 0))) add('MEDIUM', 'invalid-strike', t, 'Strike okunamadi: ' + t.strike);
       if(d.structure === 'vertical' && L.source === 'strikes'){
         if(d.opt === 'put' && L.put.long !== null && L.put.long >= L.put.short) add('MEDIUM', 'invalid-strike', t, 'Put spread long bacak short bacaktan yuksek olmamali');
@@ -7156,7 +7191,7 @@ function renderPositionDetail(){
   h += '<div class="pd-actions">'
     + '<button class="pd-btn" onclick="openTradeDetail(\'' + idq + '\',\'' + mq + '\')">' + (isOpen ? 'Kapat / kısmi kapat' : 'Yönet') + '</button>'
     + (t._isLeap ? '' : '<button class="pd-btn" onclick="(function(){var r=_findTradeRecord(\'' + idq + '\');if(r)showAddTrade(Object.assign({},r,{month:\'' + mq + '\'}));})()">Düzenle</button>')
-    + (isOpen && !t._isLeap ? '<button class="pd-btn" onclick="showRollTrade(_pdFind(\'' + idq + '\').t)">Roll</button>' : '')
+    + (isOpen && !t._isLeap && (calcTypeDef(t.type) || {}).structure !== 'fly' ? '<button class="pd-btn" onclick="showRollTrade(_pdFind(\'' + idq + '\').t)">Roll</button>' : '')
     + (isOpen && t.type === 'IC' && !calcPartialCloses(t).length ? '<button class="pd-btn" onclick="showIcSideClose(_pdFind(\'' + idq + '\').t)">Tek tarafı kapat</button>' : '')
     + '<button class="pd-btn" onclick="showTradeShareCard(_pdFind(\'' + idq + '\').t)">Share card</button>'
     + (t._isLeap ? '' : '<button class="pd-btn" onclick="showMoveTrade(_pdFind(\'' + idq + '\').t)">Profile taşı</button>')
@@ -8144,7 +8179,7 @@ function updateHealthBanner(){
 
 function fmtA$(v){ if(v==null) return '--'; return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0}).format(v); }
 function fmtP(v){ return v==null?'--':(v*100).toFixed(1)+'%'; }
-function tagCls(type){ var t=(type||'').toUpperCase(); if(t==='CSP')return'tag-csp'; if(t==='PCS')return'tag-pcs'; if(t==='CC')return'tag-cc'; if(t==='PMCC')return'tag-pmcc'; if(t==='IC')return'tag-ic'; if(t==='BCS')return'tag-pcs'; if(t==='CDS')return'tag-cc'; if(t==='COLLAR PUT'||t==='COLLAR CALL')return'tag-pcs'; return'tag-other'; }
+function tagCls(type){ var t=(type||'').toUpperCase(); if(t==='CSP')return'tag-csp'; if(t==='PCS')return'tag-pcs'; if(t==='CC')return'tag-cc'; if(t==='PMCC')return'tag-pmcc'; if(t==='IC')return'tag-ic'; if(t==='BCS')return'tag-pcs'; if(t==='CDS')return'tag-cc'; if(t==='PBF'||t==='CBF')return'tag-ic'; if(t==='COLLAR PUT'||t==='COLLAR CALL')return'tag-pcs'; return'tag-other'; }
 
 // Tablo gorunumunde tur rozetleri icin kisa kod. "COLLAR CALL" gibi uzun
 // adlar sutunu 113px'e sisiriyordu; kisa kod + title ile hem yer kazaniliyor
@@ -8886,7 +8921,7 @@ function renderOfDashboard(){
 }
 // Strateji renkleri (tabloda kucuk nokta)
 function _ofTypeColor(type){
-  var m = { CSP:'--fam-blue', PCS:'--fam-purple', CCS:'--fam-orange', BCS:'--fam-orange', CC:'--fam-green', PMCC:'--fam-teal', IC:'--fam-pink', CDS:'--fam-teal', LEAPS:'--fam-green' };
+  var m = { CSP:'--fam-blue', PCS:'--fam-purple', CCS:'--fam-orange', BCS:'--fam-orange', CC:'--fam-green', PMCC:'--fam-teal', IC:'--fam-pink', CDS:'--fam-teal', PBF:'--fam-orange', CBF:'--fam-purple', LEAPS:'--fam-green' };
   return 'var(' + (m[String(type || '').trim()] || '--text-tertiary') + ')';
 }
 // Hero egrisi: SECILI KOHORTUN gerceklesen P&L'i, islemler kapandikca
@@ -11727,8 +11762,13 @@ function fmtStrikes(t){
     if(!arr || !arr.length) return '';
     var a = arr.filter(function(x){ return isFinite(x); });
     if(!a.length) return '';
-    return (a.length > 1 ? _stkNum(a[0]) + '/' + _stkNum(a[1]) : _stkNum(a[0])) + letter;
+    return (a.length > 1 ? _stkNum(a[0]) + '/' + _stkNum(a[1]) + (a.length > 2 ? '/' + _stkNum(a[2]) : '') : _stkNum(a[0])) + letter;
   };
+  // Butterfly: "7220/7235/7250P" (alt/govde/ust, kucukten buyuge)
+  if(type === 'PBF' || type === 'CBF'){
+    var fl = calcLegs(t);
+    if(fl.fly) return _stkNum(fl.fly.lo) + '/' + _stkNum(fl.fly.mid) + '/' + _stkNum(fl.fly.hi) + (type === 'PBF' ? 'P' : 'C');
+  }
 
   // 1) Ice aktarmadan gelen GERCEK bacaklar
   if(t.strikes && (t.strikes.p || t.strikes.c)){
@@ -13089,6 +13129,11 @@ function _stcData(t){
 // Strike metnini (fmtStrikes) yone gore bacaklara cevirir: [{a:'SELL'|'BUY', k:'165', r:'P'|'C'}]
 // Kredi spread'inde ilk strike satilan, debit spread'de ilk strike alinan bacaktir.
 function _stcLegs(t){
+  var dF = calcTypeDef(t && t.type);
+  if(dF && dF.structure === 'fly'){                   // butterfly: AL alt, 2x SAT govde, AL ust
+    var LF = calcLegs(t), rF = dF.opt === 'put' ? 'P' : 'C';
+    if(LF.fly) return [{ a:'BUY', k:_stkNum(LF.fly.lo), r:rF }, { a:'SELL', k:_stkNum(LF.fly.mid), r:rF, x:2 }, { a:'BUY', k:_stkNum(LF.fly.hi), r:rF }];
+  }
   var txt = fmtStrikes(t), debit = calcIsDebitVertical(t), long = calcIsLongTrade(t), legs = [];
   String(txt).split('·').forEach(function(g){
     var m = /^\s*\$?([\d.,/\s]+?)\s*([PC])?\s*$/i.exec(g); if(!m) return;
@@ -13124,7 +13169,7 @@ function _stcDraw(t, o, scale){
     if(legs.length){
       y += 34; var rowH = 48, chipH = 38, gap = 10, rows = [], cur = [], curW = 0;
       c.font = F(19, '700');
-      legs.forEach(function(l){ var lab = l.a + '  ' + l.k + l.r; var w = c.measureText(lab).width + 34; if(cur.length && curW + gap + w > W - PAD * 2){ rows.push(cur); cur = []; curW = 0; } cur.push({ l:l, lab:lab, w:w }); curW += (cur.length > 1 ? gap : 0) + w; });
+      legs.forEach(function(l){ var lab = l.a + (l.x ? ' ' + l.x + '\u00D7' : '') + '  ' + l.k + l.r; var w = c.measureText(lab).width + 34; if(cur.length && curW + gap + w > W - PAD * 2){ rows.push(cur); cur = []; curW = 0; } cur.push({ l:l, lab:lab, w:w }); curW += (cur.length > 1 ? gap : 0) + w; });
       rows.push(cur);
       rows.forEach(function(row){
         var tw = row.reduce(function(sx, ch, i){ return sx + ch.w + (i ? gap : 0); }, 0), x = cx - tw / 2;
@@ -14466,6 +14511,21 @@ function groupLegsIntoTrades(legs){
         strikes = { c: [buys[0].strike, sells[0].strike] };
         collateral = 0;
       }
+    } else if(g.length === 3 && (puts.length === 3 || calls.length === 3)){
+      // BUTTERFLY: alt kanat ALINIR, govde 2x SATILIR, ust kanat ALINIR (borc butterfly).
+      // Satir basina tek bacak: adetler 1 : 2 : 1 (ya da n : 2n : n).
+      var bf = g.slice().sort(function(a, b){ return a.strike - b.strike; });
+      var bLo = bf[0], bMid = bf[1], bHi = bf[2];
+      if(bLo.strike < bMid.strike && bMid.strike < bHi.strike){
+        if(bLo.side === 'BUY' && bHi.side === 'BUY' && bMid.side === 'SELL' && (bLo.qty || 1) === (bHi.qty || 1) && (bMid.qty || 1) === 2 * (bLo.qty || 1)){
+          type = puts.length === 3 ? 'PBF' : 'CBF';
+          strike = bLo.strike + '/' + bMid.strike + '/' + bHi.strike;
+          strikes = puts.length === 3 ? { p: [bLo.strike, bMid.strike, bHi.strike] } : { c: [bLo.strike, bMid.strike, bHi.strike] };
+          qty = bLo.qty || 1; collateral = 0;      // borc: teminat yok, risk = odenen borc
+        } else if(bLo.side === 'SELL' && bHi.side === 'SELL' && bMid.side === 'BUY'){
+          note = 'Kredi (ters) butterfly — uygulamada karşılığı yok';
+        } else { note = 'Butterfly yapısı tanınamadı (adetler 1:2:1 ve yönler al/sat/al olmalı)'; }
+      }
     } else if(g.length === 4 && puts.length === 2 && calls.length === 2 &&
               sells.length === 2 && buys.length === 2 && netCredit > 0){
       var sp = puts.filter(function(l){ return l.side === 'SELL'; })[0];
@@ -14863,6 +14923,11 @@ function _posLegStrikes(t){
   if(!t) return out;
   var type = String(t.type || '').toUpperCase();
   var lng  = (typeof isLong === 'function') && calcIsLongTrade(t);
+  if(type === 'PBF' || type === 'CBF'){            // govde satilan, kanatlar alinan
+    var Lf = calcLegs(t);
+    if(Lf.fly){ out.short.push(Lf.fly.mid); out.long.push(Lf.fly.lo, Lf.fly.hi); }
+    return out;
+  }
   if(t.strikes){
     ['p','c'].forEach(function(k){
       var a = t.strikes[k];
@@ -16407,6 +16472,9 @@ function _fldWrap(labelTxt, inputHtml, labelId){
   return '<div><div'+idAttr+' style="'+_lblStyle()+'">'+labelTxt+'</div>'+inputHtml+'</div>';
 }
 
+// Islem formunda strike alaninin etiketi / ornegi (CDS: alinan/satilan, butterfly: alt/govde/ust)
+function _stkLabel(t){ return t === 'CDS' ? 'Strikes (alınan/satılan)' : (t === 'PBF' || t === 'CBF') ? 'Strikes (alt/gövde/üst)' : 'Strike'; }
+function _stkHint(t){ return t === 'CDS' ? '750/760' : (t === 'PBF' || t === 'CBF') ? '7220/7235/7250' : '50'; }
 function showAddTrade(existingTrade, prefill){
   var isEdit = !!existingTrade;
   // prefill: planli islemden acilirken formu on-doldurur (yeni kayit modu)
@@ -16459,7 +16527,7 @@ function showAddTrade(existingTrade, prefill){
 
       '<!-- Row 2: Strike + Month -->'+
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">'+
-        _fldWrap(typeVal==='CDS'?'Strikes (alınan/satılan)':'Strike','<input id="nt_s" placeholder="'+(typeVal==='CDS'?'750/760':'50')+'" style="'+s+'"'+(isEdit?' value="'+existingTrade.strike+'"':'')+'>','nt_s_lbl') +
+        _fldWrap(_stkLabel(typeVal),'<input id="nt_s" placeholder="'+_stkHint(typeVal)+'" style="'+s+'"'+(isEdit?' value="'+existingTrade.strike+'"':'')+'>','nt_s_lbl') +
         _fldWrap('Month','<select id="nt_m" style="'+s+';color:#F5EDE0;background:#796D66;">'+mo+'</select>')+
       '</div>'+
 
@@ -16621,8 +16689,8 @@ function showAddTrade(existingTrade, prefill){
             document.getElementById('nt_ty_label').textContent = typeLabelFull(t);
             dd.remove();
             var _sLbl = sheet.querySelector('#nt_s_lbl'), _sInp = sheet.querySelector('#nt_s'), _cLbl = sheet.querySelector('#nt_c_lbl');
-            if(_sLbl) _sLbl.textContent = t === 'CDS' ? 'Strikes (alınan/satılan)' : 'Strike';
-            if(_sInp) _sInp.placeholder = t === 'CDS' ? '750/760' : '50';
+            if(_sLbl) _sLbl.textContent = _stkLabel(t);
+            if(_sInp) _sInp.placeholder = _stkHint(t);
             if(_cLbl) _cLbl.textContent = isLong(t) ? 'Collateral ($) — yok (borç)' : 'Collateral ($)';
             // typeVal güncelle ve label'ları yenile
             var _isLong2 = isLong(t);
@@ -16675,6 +16743,9 @@ function showAddTrade(existingTrade, prefill){
       var _existingPC = (isEdit && existingTrade.partialCloses) ? JSON.parse(JSON.stringify(existingTrade.partialCloses)) : [];
       var _tradeTypeVal = sheet.querySelector('#nt_ty').value;
       var _isLongType = isLong(_tradeTypeVal);
+      if((_tradeTypeVal === 'PBF' || _tradeTypeVal === 'CBF') && !calcLegs({ type:_tradeTypeVal, strike:sheet.querySelector('#nt_s').value }).fly){
+        alert('Butterfly için 3 strike gir: alt/gövde/üst (örn. 7220/7235/7250).'); return;
+      }
 
       // PnL hesaplama mantığı:
       // 1) Elle P&L girilmişse: direkt kullan
@@ -18085,7 +18156,7 @@ function openTradeDetail(tradeId, month){
     rollBtn.style.cssText='width:100%;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.25);border-radius:12px;padding:10px;color:var(--warn);font-family:var(--font-head);font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px';
     rollBtn.innerHTML='&#x1F501; <span>Roll Trade (Zincir)</span>';
     rollBtn.onclick=function(){ ov.remove(); showRollTrade(trade); };
-    editSec.appendChild(rollBtn);
+    if((calcTypeDef(trade.type) || {}).structure !== 'fly') editSec.appendChild(rollBtn);   // butterfly roll desteklenmiyor
     if(trade.type==='IC' && !(trade.partialCloses||[]).length){
       var icsBtn=document.createElement('button');
       icsBtn.style.cssText=rollBtn.style.cssText.replace(/245,158,11/g,'139,92,246').replace('var(--warn)','var(--purple)');

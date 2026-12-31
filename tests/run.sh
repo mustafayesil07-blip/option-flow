@@ -13,8 +13,9 @@ for f in manifest.json icon-192.png icon-512.png kurlar.json; do cp "$ROOT/$f" "
 trap 'kill $P1 $P2 2>/dev/null; rm -rf "$OLD"' EXIT
 sleep 1
 FAIL=0
-for t in tax-findings inapp calc-golden cohort-e2e modules-e2e responsive-e2e perf-e2e xr-golden xr-split owner theme-e2e; do
+for t in butterfly-ocr butterfly-close butterfly-form tax-findings inapp calc-golden cohort-e2e modules-e2e responsive-e2e perf-e2e xr-golden xr-split owner theme-e2e; do
   echo "── $t"
-  node "$(dirname "$0")/$t.js" 8899 | tail -4 || FAIL=1
+  f="$(dirname "$0")/$t.js"; [ -f "$f" ] || f="$(dirname "$0")/$t-e2e.js"
+  node "$f" 8899 2>&1 | tail -4; [ "${PIPESTATUS[0]}" -eq 0 ] || FAIL=1
 done
 exit $FAIL
