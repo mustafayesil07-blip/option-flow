@@ -14406,9 +14406,14 @@ function parseScreenshotLegs(rawText){
       if(rec){ amount = rec.amount; price = rec.price; qty = rec.qty; }
     }
 
+    // Komisyon adede esitse (or. 1 kontrat, "$1.00" = IBKR asgari komisyonu) yalnizca
+    // ONDALIKLI yazilmissa (centli) kabul edilir; "$1" gibi tam sayi, adetin
+    // yanlis okunmasi olabilir ve atlanir.
+    var commLineTxt = (sideLineIdx >= 0) ? String(fwdLines[sideLineIdx]) : '';
+    var commDecimals = (commLineTxt.match(/\$\s?-?\s?\d[\d,]*[.,]\d{2}\b/g) || []).map(function(x){ return Math.abs(_ocrNum(x.replace(/[^\d.,]/g, ''))); });
     var commCands = commNums.filter(function(v){
       var a = Math.abs(v);
-      return a !== qty && a > 0 && a < 100;
+      return (a !== qty || commDecimals.indexOf(a) >= 0) && a > 0 && a < 100;
     });
     if(commCands.length){
       comm = commCands.reduce(function(best, v){
